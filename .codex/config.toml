@@ -1,0 +1,5 @@
+[mcp_servers.chrome-devtools]
+# Use cmd.exe to run the npx.cmd launcher on Windows.
+command = "cmd.exe"
+args = ["/d", "/c", "npx", "-y", "chrome-devtools-mcp@latest", "--no-usage-statistics", "--no-performance-crux"]
+startup_timeout_sec = 60

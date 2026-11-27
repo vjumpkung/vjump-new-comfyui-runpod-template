@@ -1,0 +1,126 @@
+# 09 — Traceability, decisions, open items, sources
+
+## 1. Legacy parity matrix
+
+Every legacy capability maps to a requirement, or to an explicit drop with its reason.
+
+### 1.1 Legacy backend routes (`vjumpkung-sd-ui-manager-backend/api.py`, `main.py`)
+
+| Legacy | New | Note |
+|---|---|---|
+| `GET /api/checkcuda` | **LEG-1** + `GET /api/v1/system` | Kept exactly. `status` now reflects the real runtime (D-23) |
+| `GET /api/get_model_packs` | `GET /api/v1/catalog` (FR-BE-CAT) | Now OTA via `MODEL_PACKS_URL`. The legacy path is dropped (D-7) |
+| `POST /api/download_selected` | `POST /api/v1/downloads/packs` (FR-BE-DL-1b) | Adds preview and deselect |
+| `POST /api/download_custom_model` | `POST /api/v1/downloads` (FR-BE-DL-1a) | The 422 `TOKEN_REQUIRED` becomes envelope code `token_required` |
+| `POST /api/import_models` | **LEG-4** + `POST /api/v1/downloads/import` | No longer aborts on the first error |
+| `GET /api/download_history` | `GET /api/v1/downloads` | Persisted (FR-BE-DL-16) |
+| `PUT /api/update_env/{civitai\|huggingface}` | `PUT/DELETE /api/v1/settings/credentials/{kind}` | Adds presence and clear |
+| `GET /api/logs` | `GET /api/v1/logs`, `/logs/download` | Bounded, seq-based |
+| `POST /api/restart` | `POST /api/v1/runtime/restart` (+ start/stop) | Supervised, no external scripts |
+| `POST/GET /api/install_custom_node[/{id}]` | **LEG-2/3** + `/api/v1/nodes/jobs` | Persisted jobs |
+| `GET /api/download-images` | `GET /api/v1/outputs/zip` | Streamed (FR-BE-OUT-1) |
+| `WS /ws/{client_id}` | `WS /api/v1/ws` | Dropped legacy path (D-7). No external consumer found |
+| Static Next export under `/` | GPUI wasm under `/` (FR-BE-CFG-4) | Traversal bug fixed |
+
+### 1.2 Legacy WS messages
+
+`download` → `download.updated` + `download.progress` · `token_required` → `token.required` · `monitor` → `runtime.status` · `logs` → `log.lines` · `custom_node` → `node.item` · `custom_node_log` → `node.log` · `custom_node_job` → `node.job`.
+
+### 1.3 Legacy frontend (`vjump-resource-manager-frontend/src`)
+
+| Legacy feature | New |
+|---|---|
+| Loading overlay (endless on failure) | FR-FE-BOOT-1/2, FR-FE-SHELL-4 |
+| Header cover image, social links, Thai tutorial link | External images dropped (FR-FE-PLAT-6); links → FR-FE-SET-4 |
+| Container status, no-CUDA dialog | FR-FE-OVW-1 |
+| Launch ComfyUI / Open JupyterLab (RunPod URL only, hard-coded 8888) | FR-FE-OVW-1 + FR-BE-SYS-4 (RunPod, VastAI, tunnels, overrides) |
+| Download outputs | FR-FE-OUT-1 |
+| API key manager (errors swallowed) | FR-FE-SET-1 |
+| Import download history JSON | FR-FE-MOD-4 |
+| Model-pack checklist | FR-FE-MOD-1 |
+| Custom model download (status ignored) | FR-FE-MOD-2, FR-FE-MOD-6 |
+| Recent downloads + export | FR-FE-MOD-3/4 |
+| Install custom nodes, recent jobs | FR-FE-NOD-1..3 |
+| xterm log terminal | FR-FE-RUN-2 |
+| Restart button with confirmation | FR-FE-RUN-1, FR-FE-SHELL-1 |
+| Theme switch (fan menu) | FR-FE-SET-2 + header toggle |
+| Token-required dialog (no retry) | FR-FE-MOD-5 (auto retry) |
+| Scroll-to-top button | P2 — optional DESIGN.md component on long pages |
+| Footer | FR-FE-SET-4 (About) |
+| FORGE / INVOKEAI / ZIMAGE gating | Dropped (non-goal, `00-overview.md` §3) |
+
+### 1.4 Legacy image (`vjump-comfyui-runpod`)
+
+| Legacy | New |
+|---|---|
+| Dockerfile base, apt, cloudflared, uv/venv, nginx, clones, Python RUN, configs, EXPOSE, CMD | FR-IMG-1..7, `05-container.md` §2 (identical deps; backend clone removed; tini added) |
+| `start.sh` setup_logging · make_directory · export_env_vars · print_nvidia_gpu · configure_dns | FR-START-1..4 |
+| `update_backend` (git pull + pip install at boot) | **Dropped**: the manager ships in the image (FR-START-4) |
+| `start_nginx` · `start_backend` · `start_jupyter` | FR-START-4..6 |
+| `run_cf_tunnel` / `cf_tunnel.py` | FR-BE-TUN-1 (D-22) |
+| `download_model` / `pre_download_model.py` | FR-START-7, FR-BE-DL-18 (D-21) |
+| `run_custom_script` | FR-START-8, LEG-5 |
+| `start_comfyui` / `start_process.sh` / `stop_process.sh` | FR-START-9, FR-BE-RUN (scripts become CLI wrappers) |
+| `gpu_info.sh` | Kept as is (FR-START-3) |
+| Workflows (Docker Hub ×3, ghcr ×1) | FR-CI-4, FR-CI-8 (ghcr only) |
+
+## 2. Decision log
+
+These decisions were made on 2026-11-27 by advisor review, unless noted. Change one only through a new `D-n` that supersedes it.
+
+| ID | Decision | Why |
+|---|---|---|
+| D-1 | Single-threaded wasm build (`gpui_web` `default-features=false`) | SharedArrayBuffer needs cross-origin isolation, which plain-HTTP VastAI can never provide |
+| D-2 | One aria2c JSON-RPC daemon (loopback, secret) for Direct, CivitAI and the HF fallback; hf CLI for HF; gdown for Drive | Multi-connection speed (legacy flags), real progress, pause/resume. Signed URLs are resolved natively, so tokens never reach CDNs |
+| D-3 | JSON documents with atomic writes in `STATE_DIR`, no SQLite | The state is tiny; SQLite locking on network volumes is a risk |
+| D-4 | Tokens in memory + env only | Legacy parity; keeps secrets off shared volumes |
+| D-5 | `MANAGER_AUTH_TOKEN` optional, off by default. Scripts use the loopback port 8010. Not relying on `OPEN_BUTTON_TOKEN` | Parity. A loopback bypass on 8000 would be unsafe (cloudflared arrives from 127.0.0.1). `OPEN_BUTTON_TOKEN` is unverified for custom images |
+| D-6 | The manager supervises ComfyUI through a `setsid bash` launcher that tees to `PROGRAM_LOG` and `/proc/1/fd/1`, with pid + start-time adoption | Keeps the exact legacy log behaviour. A manager crash cannot break ComfyUI |
+| D-7 | Legacy routes kept: LEG-1..4 only. Every other legacy route and `/ws/{id}` returns 404 | No consumer exists besides the old frontend (code search of the notebooks repo, 2026-11-27) |
+| D-8 | Paths fixed at `/notebooks/ComfyUI` and `/notebooks/my-runpod-volume`; no volume-root override | `custom_script.sh` and the remote YAML hard-code them |
+| D-9 | Keep nginx 3001. cloudflared tunnels are managed by the manager, default on. DNS override default on | Parity with legacy templates, and the tunnel is the only HTTPS path on VastAI |
+| D-10 | ghcr only. Tags `edge`/`sha-*` on main, semver + `latest` + `cu130` on tags. Registry build cache | The GHA cache's 10 GB limit evicts the multi-GB Python layer |
+| D-11 | Keep every legacy Python package, including the FastAPI stack | User mandate; notebooks and nodes may depend on them; `custom_script.sh` uses `rich` |
+| D-12 | SageAttention wheel copied into `docker/wheels/` as a plain git file with SHA256SUMS | The legacy file exists only on an unmerged branch; LFS adds quota; a release asset needs the user's account |
+| D-13 | `MODEL_PACKS_URL` defaults to the legacy backend repo's raw `main` URL of `resources/comfy_model_packs.json`; a snapshot is bundled | The owner still maintains that file there (commits up to 2026-11-26), so the workflow doesn't change |
+| D-14 | `Category` is a validated name, not an enum. Folders come from `extra_model_paths.yaml`; `unet`/`clip` are used as written | Matches legacy downloads and ComfyUI's view of the folders |
+| D-15 | P0 = legacy parity + progress/cancel/retry/persistence/preview/disk/log download. P1 = library, installed-nodes management, gallery, Thai, `/safe`, hash routes. P2 = registry browse, launch options, CivitAI identify. Out of scope: portable env/pip/keyring | Scope control |
+| D-16 | The web gateway uses gloo-net (fetch + WS), with web-sys as fallback — not GPUI's internal HTTP client | A stable public API; a testable seam (confirm in PH0) |
+| D-17 | Header uses a ~95 % opaque page colour instead of DESIGN.md's 80 % + 12 px blur | GPUI has no backdrop blur |
+| D-18 | No marker swipe animation (DESIGN.md's hero gesture) | The app has no hero; the marker is used only for the active nav and section headings |
+| D-19 | Candidate pin `gpui-kit =0.11.0` (gpui-pre / gpui-pre-web 0.3.14). The local gpui-kit skill (0.7 / GPUI 0.3.8) is used for patterns only | The latest published version (observed 2026-11-27); final pins come from PH0 |
+| D-20 | Requirements are self-contained; reference repos are porting aids only | Agents must not need the sibling repos to understand a requirement |
+| D-21 | `pre_download_model.py` is replaced by `vjump-manager downloads import` | It works with auth on, and is one fewer script |
+| D-22 | `cf_tunnel.py` is replaced by manager-owned tunnels (FR-BE-TUN-1) | Tunnel URLs show in the UI, and tunnels restart with backoff |
+| D-23 | LEG-1 `status` reports the real runtime state (legacy forced `NOT_RUNNING` when CUDA was unavailable) | The shape is unchanged; the script only checks the exit code |
+| D-24 | `vjump-web` never depends on `domain`; the server is the validation authority | The UI sees only DTOs; no rule duplication drift |
+| D-25 | Phases are named PH0–PH6, distinct from priorities P0–P2 | Avoids ambiguity in reports |
+| D-26 | DESIGN.md header navigation replaces the portable app's sidebar | DESIGN.md is normative |
+| D-27 | Custom-node jobs persist (≤ 20) instead of living only in memory | History survives a manager respawn |
+| D-28 | JupyterLab flags unchanged, plus `--port $JUPYTER_LAB_PORT` and an optional `JUPYTER_TOKEN` | Parity, with an opt-in hardening |
+| D-29 | ADR-0001 (GPUI web) is conditional on the PH0 gate. If rejected, the default recommendation is Leptos | GPUI web is officially "showcase only" (gpui-kit docs) |
+| D-30 | Playwright stays the automated E2E in CI (FR-CI-6, Chromium + Firefox). For the Chrome cells of the PH0/PH6 browser matrix on its own machine, the agent uses the chrome-devtools MCP server (`.mcp.json`), within the limits in `03-frontend.md` §9. The MCP is not a CI gate | User decision. Firefox is MUST (`03-frontend.md` §1) and the MCP drives only Chrome. Its input tools cannot click inside the GPUI canvas, which the E2E reaches through the `e2e` bridge. MCP tools need an agent session, so they cannot run as an unattended CI job |
+
+## 3. Items to validate
+
+| Item | Phase | How |
+|---|---|---|
+| Thai shaping and line breaking in GPUI web | PH0 | Exit criterion 2 |
+| GPUI web font formats (TTF vs WOFF2), Kanit weight remap | PH0 | Exit criteria 1–2 |
+| `window.open`, file input and clipboard under GPUI's event handling (user activation) | PH0 | Exit criterion 4 |
+| Stable vs nightly toolchain; native compile of the view code for headless tests | PH0 | Exit criterion 7 |
+| VastAI env vars (`PUBLIC_IPADDR`, `VAST_TCP_PORT_<n>`, `VAST_CONTAINERLABEL`) | PH2 (code), PH6 (pod) | Log the env names on a real instance |
+| VastAI launch mode that runs the image CMD, and the on-start fallback | PH6 | User-run acceptance |
+| `hf` CLI present in the venv transitively | PH1 | FR-IMG-7 build check |
+| RunPod proxy idle timeout (~100 s) and WebSocket behaviour | PH2 (design), PH6 (pod) | 10-minute idle WS test through the proxy |
+| Container disk recommendation | PH6 | Measured image size + 20 GB |
+
+## 4. Sources (observed 2026-11-27 unless noted)
+
+- GPUI Kit WebAssembly guide (docs v0.11.0): https://gpui-kit.com/docs/webassembly/
+- Zed PR "GPUI on the web" #50228 (merged 2026-02-26): https://github.com/zed-industries/zed/pull/50228
+- Zed `gpui_web` crate (`multithreaded` default feature, COOP/COEP in trunk example): https://github.com/zed-industries/zed/tree/main/crates/gpui_web
+- WebGPU implementation status (gpuweb wiki, edited 2026-10-02): https://github.com/gpuweb/gpuweb/wiki/Implementation-Status
+- VastAI Instance Portal docs: https://docs.vast.ai/documentation/instances/connect/instance-portal
+- WebAssembly threads and cross-origin isolation: https://web.dev/articles/webassembly-threads
+- Local evidence: the legacy repos and the portable app listed in `00-overview.md` §8.

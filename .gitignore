@@ -1,0 +1,25 @@
+# Rust
+/target/
+/web/target/
+/xtask/target/
+/spikes/**/target/
+
+# Build output
+/dist/
+/web/dist/
+
+# E2E (Node)
+node_modules/
+/e2e/test-results/
+/e2e/playwright-report/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

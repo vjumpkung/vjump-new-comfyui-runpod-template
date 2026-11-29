@@ -1,7 +1,8 @@
 //! PH3 catalog, pack preview, and category endpoints.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
+use application::acquisition::Resolver;
 use axum::{
     Json, Router,
     extract::{Path, State},
@@ -11,14 +12,18 @@ use axum::{
 };
 use contracts::v1::{
     CatalogCategory, CatalogPack, CatalogSnapshot, CatalogSource, CatalogUpdated, InvalidItem,
-    ModelCategory, PackPreview, ResourceItem, WsEvent,
+    ModelCategory, PackPreview, PackPreviewItem, ResourceItem, WsEvent,
 };
+use domain::acquisition::Category;
+use futures_util::{StreamExt, stream};
 use infrastructure::{
     catalog::{self, Catalog, CatalogError},
     categories::CategoryMap,
+    fs::metadata_contained,
+    model_sources::ModelSources,
     shared::redact::Redactor,
 };
-use tokio::sync::broadcast;
+use tokio::sync::{Semaphore, broadcast};
 
 use super::{error, error_response};
 
@@ -26,6 +31,8 @@ use super::{error, error_response};
 struct CatalogRoutes {
     catalog: Arc<Catalog>,
     categories: Arc<CategoryMap>,
+    sources: Arc<ModelSources>,
+    previews: Arc<Semaphore>,
     redactor: Arc<Redactor>,
     events: broadcast::Sender<Arc<WsEvent>>,
 }
@@ -33,6 +40,7 @@ struct CatalogRoutes {
 pub(crate) fn routes(
     catalog: Arc<Catalog>,
     categories: Arc<CategoryMap>,
+    sources: Arc<ModelSources>,
     redactor: Arc<Redactor>,
     events: broadcast::Sender<Arc<WsEvent>>,
 ) -> Router {
@@ -56,6 +64,8 @@ pub(crate) fn routes(
         .with_state(CatalogRoutes {
             catalog,
             categories,
+            sources,
+            previews: Arc::new(Semaphore::new(8)),
             redactor,
             events,
         })
@@ -80,11 +90,11 @@ async fn preview(State(state): State<CatalogRoutes>, Path(id): Path<String>) -> 
     match state.catalog.preview(&id).await {
         Ok(preview) => Json(PackPreview {
             pack: pack(preview.pack, &state.redactor),
-            items: preview
-                .items
-                .into_iter()
-                .map(|value| item(value, &state.redactor))
-                .collect(),
+            items: stream::iter(preview.items)
+                .map(|item| preview_item(&state, item))
+                .buffered(8)
+                .collect()
+                .await,
             invalid: preview
                 .invalid
                 .into_iter()
@@ -97,6 +107,38 @@ async fn preview(State(state): State<CatalogRoutes>, Path(id): Path<String>) -> 
         .into_response(),
         Err(error) => catalog_error(error),
     }
+}
+
+async fn preview_item(state: &CatalogRoutes, value: catalog::ResourceItem) -> PackPreviewItem {
+    let resource = item(&value, &state.redactor);
+    let mut output = PackPreviewItem {
+        resource,
+        size_bytes: None,
+        present: None,
+    };
+    let Ok(source) = state.sources.identify(&value.url) else {
+        return output;
+    };
+    let Ok(permit) = state.previews.acquire().await else {
+        return output;
+    };
+    let resolved =
+        tokio::time::timeout(Duration::from_secs(5), state.sources.resolve(&source)).await;
+    drop(permit);
+    let Ok(Ok(resolved)) = resolved else {
+        return output;
+    };
+    output.size_bytes = resolved.expected_size;
+    if let Ok(category) = Category::new(value.category)
+        && let Ok(root) = state.categories.location(&category).await
+    {
+        output.present = Some(
+            metadata_contained(&root, &root.join(resolved.file_name.as_str()))
+                .await
+                .is_ok_and(|metadata| metadata.is_file()),
+        );
+    }
+    output
 }
 
 async fn category_list(State(state): State<CatalogRoutes>) -> Json<Vec<ModelCategory>> {
@@ -149,11 +191,11 @@ fn pack(value: catalog::Pack, redactor: &Redactor) -> CatalogPack {
     }
 }
 
-fn item(value: catalog::ResourceItem, redactor: &Redactor) -> ResourceItem {
+fn item(value: &catalog::ResourceItem, redactor: &Redactor) -> ResourceItem {
     ResourceItem {
         name: redactor.redact(&value.name).into_owned(),
         url: catalog::public_url(redactor, &value.url),
-        category: value.category,
+        category: value.category.clone(),
     }
 }
 

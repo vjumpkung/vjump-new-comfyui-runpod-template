@@ -18,6 +18,15 @@ use super::AppState;
 
 pub(super) const CHECK_CUDA_PATH: &str = "/api/checkcuda";
 
+pub(super) fn is_path(path: &str) -> bool {
+    matches!(
+        path,
+        CHECK_CUDA_PATH | super::downloads::LEG_IMPORT_PATH | super::nodes::LEG_NODE_PATH
+    ) || path
+        .strip_prefix(super::nodes::LEG_NODE_PATH)
+        .is_some_and(|rest| rest.starts_with('/'))
+}
+
 /// Preserve the legacy FastAPI error shape.
 pub(super) fn error(status: StatusCode, detail: &str) -> Response {
     (status, Json(json!({ "detail": detail }))).into_response()

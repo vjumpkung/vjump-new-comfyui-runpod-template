@@ -21,13 +21,14 @@ use tokio::{
 
 use crate::http::{
     downloads::{self, present},
-    model_catalog, settings,
+    files, model_catalog, settings,
 };
 
 pub(super) struct Routes {
     pub public: Router,
     pub loopback: Router,
     pub task: JoinHandle<Result<(), String>>,
+    pub queue: DownloadQueue,
 }
 
 pub(super) async fn start(
@@ -35,6 +36,7 @@ pub(super) async fn start(
     redactor: Arc<Redactor>,
     mut stop: watch::Receiver<bool>,
     events: broadcast::Sender<Arc<WsEvent>>,
+    auth_enabled: bool,
 ) -> Result<Routes, String> {
     let config_downloads = &config.downloads;
     let credentials = Arc::new(Credentials::new(
@@ -71,7 +73,7 @@ pub(super) async fn start(
             concurrency: config_downloads.concurrency,
             autoresume: config_downloads.autoresume,
         },
-        resolver,
+        resolver.clone(),
         Arc::clone(&categories) as Arc<_>,
         Arc::clone(&downloader) as Arc<_>,
         Arc::clone(&redactor),
@@ -88,10 +90,21 @@ pub(super) async fn start(
     let (downloads, loopback) =
         downloads::routes(queue.clone(), Arc::clone(&catalog), Arc::clone(&redactor));
     let public = downloads
-        .merge(settings::routes(credentials))
+        .merge(settings::routes(
+            credentials,
+            resolver.clone(),
+            downloader.clone(),
+            auth_enabled,
+        ))
+        .merge(files::routes(
+            config.output_path.clone(),
+            config_downloads.state_dir.clone(),
+            categories.clone(),
+        ))
         .merge(model_catalog::routes(
             Arc::clone(&catalog),
             categories,
+            resolver,
             redactor,
             events.clone(),
         ));
@@ -103,13 +116,14 @@ pub(super) async fn start(
             _ = catalog_stop.wait_for(|stopped| *stopped) => {}
         }
     });
+    let worker = queue.clone();
     let task = tokio::spawn(async move {
         tokio::select! {
             biased;
             _ = stop.wait_for(|stopped| *stopped) => {}
             () = relay(&mut queue_events, &events) => {}
         }
-        let result = queue
+        let result = worker
             .shutdown()
             .await
             .map_err(|error| format!("cannot close the download queue: {error}"));
@@ -121,6 +135,7 @@ pub(super) async fn start(
         public,
         loopback,
         task,
+        queue,
     })
 }
 

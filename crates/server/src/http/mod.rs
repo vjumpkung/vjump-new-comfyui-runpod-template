@@ -2,8 +2,11 @@
 //! router (LEG routes and `/internal/v1`). The loopback router never serves
 //! static files and never binds a non-loopback address (FR-BE-CFG-3).
 
+pub(crate) mod access;
+pub(crate) mod diagnostics;
 pub(crate) mod downloads;
 mod error;
+pub(crate) mod files;
 mod health;
 mod layers;
 pub(crate) mod legacy;
@@ -59,6 +62,15 @@ pub(crate) fn public_with_routes(
     web_dist: PathBuf,
     routes: Router,
 ) -> Router {
+    public_with_access(state, web_dist, routes, access::Access::new(None))
+}
+
+pub(crate) fn public_with_access(
+    state: Arc<AppState>,
+    web_dist: PathBuf,
+    routes: Router,
+    access: access::Access,
+) -> Router {
     let static_files = static_files::router(web_dist);
     let router = Router::new()
         .route(
@@ -71,7 +83,7 @@ pub(crate) fn public_with_routes(
         )
         .fallback(move |request: Request| api_or_static(static_files.clone(), request))
         .with_state(state);
-    layers::apply(router.merge(routes))
+    layers::apply(access::apply(router.merge(routes), access))
 }
 
 /// Core loopback routes.

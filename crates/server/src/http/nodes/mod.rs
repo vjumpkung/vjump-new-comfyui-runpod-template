@@ -1,6 +1,9 @@
 //! Custom-node install jobs: `/api/v1/nodes/jobs` (public listener) and the frozen LEG-2/LEG-3
 //! routes `/api/install_custom_node[/{job_id}]` (both listeners).
 
+mod installed;
+pub(crate) use installed::routes as installed_routes;
+
 #[cfg(test)]
 mod tests;
 

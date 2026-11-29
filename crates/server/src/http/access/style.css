@@ -1,0 +1,123 @@
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/login-font-latin-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/assets/login-font-latin-700.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light dark;
+  --paper: #e0e5ec;
+  --text: #2a313a;
+  --card: #edf1f5;
+  --line: #b6bfc9;
+  --pencil: #4b5562;
+  --outline: #6f7a87;
+  --pink-ink: #a3237e;
+  --yellow: #fff89c;
+  --ink: #2a313a;
+  --note: #f1dfef;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #2a313a;
+    --text: #e0e5ec;
+    --card: #343d48;
+    --line: #4a5563;
+    --pencil: #b8c0c9;
+    --outline: #808d9c;
+    --pink-ink: #ff9fed;
+    --note: #443e4f;
+  }
+}
+
+body {
+  margin: 0;
+  padding: clamp(1rem, 4vw, 3rem);
+  color: var(--text);
+  background-color: var(--paper);
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  line-height: 1.85;
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background-color: var(--card);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.875rem, 1.4rem + 1.9vw, 2.625rem);
+  line-height: 1.25;
+}
+
+p {
+  color: var(--pencil);
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+label {
+  width: 100%;
+  font-weight: 700;
+}
+
+input,
+button {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  font: inherit;
+}
+
+input {
+  color: var(--text);
+  background: var(--paper);
+}
+
+button {
+  color: var(--ink);
+  background: var(--yellow);
+  border-color: var(--ink);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+a {
+  color: var(--pink-ink);
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pink-ink);
+  outline-offset: 3px;
+}
+
+[role="alert"] {
+  padding: 0.75rem 1rem;
+  border-radius: 0.625rem;
+  background-color: var(--note);
+  color: var(--text);
+}

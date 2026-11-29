@@ -135,7 +135,14 @@ async fn credential_settings_expose_presence_and_clear_the_value() {
     const PATH: &str = "/api/v1/settings/credentials/civitai";
     let redactor = Arc::new(Redactor::default());
     let credentials = Arc::new(Credentials::new(None, None, Arc::clone(&redactor)));
-    let router = settings::routes(credentials);
+    let sources = Arc::new(
+        infrastructure::model_sources::ModelSources::new(credentials.clone(), redactor.clone())
+            .unwrap(),
+    );
+    let downloader = Arc::new(
+        infrastructure::download_engines::ManagedDownloader::start(1, redactor.clone()).unwrap(),
+    );
+    let router = settings::routes(credentials, sources, downloader, false);
     let canary = "vjm-fixture-canary-token";
     let (status, _) = request(&router, Method::PUT, PATH, json!({"value":canary})).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
@@ -147,4 +154,13 @@ async fn credential_settings_expose_presence_and_clear_the_value() {
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (_, snapshot) = request(&router, Method::GET, "/api/v1/settings", Value::Null).await;
     assert_eq!(snapshot["credentials"]["civitai"]["state"], "unset");
+    let (status, result) = request(
+        &router,
+        Method::POST,
+        "/api/v1/settings/credentials/civitai/test",
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(result, json!({"result":"rejected"}));
 }

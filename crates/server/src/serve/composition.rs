@@ -24,7 +24,7 @@ use crate::http::{
     ws::{QUEUE_CAPACITY, WsHub},
 };
 
-use super::acquisition;
+use super::{acquisition, nodes};
 
 pub(super) struct Routes {
     pub public: Router,
@@ -32,6 +32,7 @@ pub(super) struct Routes {
     pub hub: WsHub,
     pub log_task: JoinHandle<()>,
     pub acquisition_task: JoinHandle<Result<(), String>>,
+    pub nodes_task: JoinHandle<()>,
 }
 
 pub(super) async fn build(
@@ -46,7 +47,16 @@ pub(super) async fn build(
         Arc::clone(&redactor),
     ));
     let runtime = create_runtime(&config, &log, &events).await?;
-    let acquisition = acquisition::start(&config, redactor, stop.clone(), events.clone()).await?;
+    let acquisition =
+        acquisition::start(&config, Arc::clone(&redactor), stop.clone(), events.clone()).await?;
+    let nodes = nodes::start(
+        &config,
+        redactor,
+        runtime.clone(),
+        stop.clone(),
+        events.clone(),
+    )
+    .await?;
     let system = start_system(&config, &build, &stop, &events);
     let tunnel_events = events.clone();
     let tunnels = Tunnels::start(
@@ -94,11 +104,14 @@ pub(super) async fn build(
         config.web_dist,
         public_runtime_routes(runtime.clone(), log, hub.clone())
             .merge(system::routes(system, tunnels))
-            .merge(acquisition.public),
+            .merge(acquisition.public)
+            .merge(nodes.public),
     );
     let loopback = loopback_with_routes(
         common,
-        loopback_runtime_routes(runtime).merge(acquisition.loopback),
+        loopback_runtime_routes(runtime)
+            .merge(acquisition.loopback)
+            .merge(nodes.loopback),
     );
     Ok(Routes {
         public,
@@ -106,6 +119,7 @@ pub(super) async fn build(
         hub,
         log_task,
         acquisition_task: acquisition.task,
+        nodes_task: nodes.task,
     })
 }
 

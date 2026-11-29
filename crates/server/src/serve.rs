@@ -6,6 +6,7 @@
 
 mod acquisition;
 mod composition;
+mod nodes;
 
 use std::{
     net::{Ipv4Addr, SocketAddr},
@@ -118,6 +119,10 @@ async fn serve(config: Config, redactor: Arc<Redactor>) -> Result<(), String> {
         .acquisition_task
         .await
         .map_err(|error| format!("download task failed: {error}"))??;
+    routes
+        .nodes_task
+        .await
+        .map_err(|error| format!("custom node task failed: {error}"))?;
     routes
         .log_task
         .await

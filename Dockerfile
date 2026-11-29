@@ -99,9 +99,16 @@ RUN ln -snf "/usr/share/zoneinfo/${CONTAINER_TIMEZONE}" /etc/localtime && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* && \
     mkdir -p /notebooks/program /notebooks/ui
 
-RUN aria2c --quiet --log=- --log-level=error -c -s 16 -x 16 -k 1M https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -d /tmp -o cloudflared-linux-amd64.deb && \
+ARG CLOUDFLARED_VERSION=latest
+RUN if [ "${CLOUDFLARED_VERSION}" = latest ]; then \
+      url=https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb; \
+    else \
+      url="https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64.deb"; \
+    fi && \
+    aria2c --quiet --log=- --log-level=error -c -s 16 -x 16 -k 1M "${url}" -d /tmp -o cloudflared-linux-amd64.deb && \
     dpkg -i /tmp/cloudflared-linux-amd64.deb >/dev/null && \
-    rm -f /tmp/cloudflared-linux-amd64.deb
+    rm -f /tmp/cloudflared-linux-amd64.deb && \
+    { [ "${CLOUDFLARED_VERSION}" = latest ] || cloudflared --version | grep -F "version ${CLOUDFLARED_VERSION} "; }
 
 # Persist downloaded Python in the BuildKit cache while copying the environment
 # files into the image, so rebuilds are fast without retaining uv's package cache.
@@ -117,8 +124,13 @@ COPY docker/nginx_comfyui_conf.conf /etc/nginx/sites-available/nginx_comfyui_con
 RUN ln -s /etc/nginx/sites-available/nginx_comfyui_conf.conf /etc/nginx/sites-enabled/nginx_comfyui_conf.conf
 
 # Shallow clones retain normal pull/update support while excluding repository history.
-RUN git clone --depth=1 https://github.com/comfyanonymous/ComfyUI.git /notebooks/ComfyUI && \
-    git clone --depth=1 https://github.com/Comfy-Org/ComfyUI-Manager.git /notebooks/ComfyUI/custom_nodes/ComfyUI-Manager
+# An empty ref is the legacy default-branch HEAD; a pinned ref is fetched by docker/clone_at_ref.sh
+# (FR-IMG-8, D-51). The URLs must match the "Resolve floating inputs" step in .github/workflows/docker.yml.
+ARG COMFYUI_REF=
+ARG COMFYUI_MANAGER_REF=
+RUN --mount=type=bind,source=docker/clone_at_ref.sh,target=/tmp/clone_at_ref.sh \
+    bash /tmp/clone_at_ref.sh https://github.com/comfyanonymous/ComfyUI.git /notebooks/ComfyUI "${COMFYUI_REF}" && \
+    bash /tmp/clone_at_ref.sh https://github.com/Comfy-Org/ComfyUI-Manager.git /notebooks/ComfyUI/custom_nodes/ComfyUI-Manager "${COMFYUI_MANAGER_REF}"
 
 WORKDIR /notebooks/ComfyUI
 
@@ -189,6 +201,11 @@ EXPOSE 8188 8888 3001 8000
 
 ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 CMD ["/bin/bash", "start.sh"]
+
+# (FR-IMG-8, D-51) last, so a label change never busts layer cache; CI passes resolved values.
+LABEL io.github.vjumpkung.comfyui.commit="${COMFYUI_REF}" \
+      io.github.vjumpkung.comfyui-manager.commit="${COMFYUI_MANAGER_REF}" \
+      io.github.vjumpkung.cloudflared.version="${CLOUDFLARED_VERSION}"
 
 # ---------------------------------------------------------------------------
 # smoke: CI only, no CUDA or torch (05-container.md §2.3, FR-CI-7).

@@ -8,4 +8,5 @@
 pub mod acquisition;
 pub mod comfy_runtime;
 pub mod custom_nodes;
+pub mod outputs;
 pub mod shared;

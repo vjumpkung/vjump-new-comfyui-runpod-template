@@ -45,10 +45,10 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
 | FR-BE-LOG-1 | P0 | PH2 | **Source.** Tail `PROGRAM_LOG` (`/notebooks/comfy.log`), which holds the `start.sh` output **and** the ComfyUI output, as before. Poll at 100 ms, or use inotify. On truncation or replacement, restart from the beginning. At manager startup, load at most the last 2 MiB. |
-| FR-BE-LOG-2 | P0 | PH2 | **Normalization.** Decode as UTF-8, replacing invalid bytes. Strip ANSI escape sequences. Split on `\n`. Within a line, `\r` keeps only the last segment. A line produced by a bare `\r` update (tqdm) is sent with `replace_last: true` so the client overwrites the previous line instead of appending. |
+| FR-BE-LOG-2 | P0 | PH2 | **Normalization.** Decode as UTF-8, replacing invalid bytes. Keep ANSI SGR formatting within each line in the snapshot and live feed (D-50). Strip other terminal controls except tabs before publishing. Check redaction against both the plain and styled line. Publish redacted plain text if either representation requires redaction. Split on `\n`. Within a line, `\r` keeps only the last segment. A line produced by a bare `\r` update (tqdm) is sent with `replace_last: true` so the client overwrites the previous line instead of appending. |
 | FR-BE-LOG-3 | P0 | PH2 | **Ring buffer** of the last 10,000 lines or 4 MiB, whichever is hit first. Every line has a monotonic `seq`. |
 | FR-BE-LOG-4 | P0 | PH2 | **Delivery.** A snapshot via `GET /api/v1/logs?after_seq=&limit=` (max 2,000 lines). Live `log.lines` batches over WS at most every 100 ms. The client resyncs with `after_seq` after a reconnect, so no line is lost or duplicated (fixes legacy race). |
-| FR-BE-LOG-5 | P0 | PH2 | **Download.** `GET /api/v1/logs/download` streams the whole `PROGRAM_LOG` file, redacted line by line. The log viewer is virtualized and renders only the visible lines, so this is the copy path for the whole log. |
+| FR-BE-LOG-5 | P0 | PH2 | **Download.** `GET /api/v1/logs/download` streams the whole `PROGRAM_LOG` file, redacted line by line. The download strips ANSI escapes. Use it to copy the whole log beyond the bounded terminal scrollback (D-50). |
 
 ## 5. Realtime hub (FR-BE-WS)
 

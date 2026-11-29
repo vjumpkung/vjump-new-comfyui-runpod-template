@@ -9,7 +9,7 @@
 | PH2 | Runtime and system slice | Approved | 2026-11-29 |
 | PH3 | Downloads and catalog slice | Approved | 2026-11-29 |
 | PH4 | Custom nodes slice | Approved | 2026-11-29 |
-| PH5 | Outputs, settings, access, i18n, P1 features | **Current — in progress** | — |
+| PH5 | Outputs, settings, access, i18n, P1 features | **Awaiting approval** | — |
 | PH6 | Hardening, acceptance, release | Blocked | — |
 
 Statuses: `Current — not started`, `Current — in progress`, `Awaiting approval`, `Approved`, `Blocked`, `Dropped` (a phase removed by a `D-n`). The agent sets `Awaiting approval` when it reports. Only after the user's explicit approval does it set `Approved` with the date, and the next phase to `Current — not started`.
@@ -104,6 +104,12 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
   shaping, wrapping, browser IME input and clipboard paste.
 - `cargo xtask check` passed 13 steps on Windows. ShellCheck was skipped,
   and the CPU-only Docker smoke suite passed all 58 checks.
+
+**Phase-branch CI.** All six checks passed for `43dea73` in [draft PR #3](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/pull/3).
+[Branch CI](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/actions/runs/46268914317) passed all 14 `cargo xtask check` steps on Linux.
+[Docker CI](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/actions/runs/46268937401) passed smoke and all four Chromium and Firefox E2E tests.
+
+**Requested change at the gate (D-50, 2026-11-29).** The main program log uses a read-only xterm.js terminal with ANSI SGR colors. The Windows check passed 13 steps and skipped ShellCheck. The build measured 239.6 KiB JS brotli and 371.9 KiB total. Local Chromium and Firefox smoke tests verified ANSI color, wrapped progress replacement, search, filter, keyboard navigation and follow-tail. A headless scrolling sample with 10,000 logical lines measured 60 fps in Chromium and 240 fps in Firefox. The CI runs above predate D-50.
 
 ### PH6 — Hardening, acceptance, release
 

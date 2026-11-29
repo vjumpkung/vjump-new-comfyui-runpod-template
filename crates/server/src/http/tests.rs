@@ -81,13 +81,22 @@ async fn get_with(router: &Router, uri: &'static str, headers: &[(&str, &str)]) 
 }
 
 fn state(pod_id: &str) -> Arc<AppState> {
-    Arc::new(AppState {
-        health: GetHealth::new(BuildInfo {
+    let pod_id = pod_id.to_owned();
+    let system =
+        infrastructure::system::System::new(infrastructure::system::SystemOptions::default());
+    Arc::new(AppState::new(
+        GetHealth::new(BuildInfo {
             version: "9.9.9".to_owned(),
             commit: "abc1234".to_owned(),
         }),
-        runpod_pod_id: pod_id.to_owned(),
-    })
+        move || {
+            super::legacy::present(
+                system.snapshot(),
+                domain::comfy_runtime::RuntimeState::Stopped,
+                &pod_id,
+            )
+        },
+    ))
 }
 
 /// `web/{index.html(+.br), boot.js, assets/app-abc123.js(+.br,+.gz)}` plus a file outside it.
@@ -181,6 +190,8 @@ async fn unknown_api_and_internal_paths_get_the_not_found_envelope() {
         "/api/nope",
         "/internal",
         "/internal/v1/runtime/status",
+        "/ws",
+        "/ws/legacy-client",
     ] {
         assert_envelope(&get(&router, uri).await, StatusCode::NOT_FOUND, "not_found");
     }
@@ -194,6 +205,61 @@ async fn unknown_api_and_internal_paths_get_the_not_found_envelope() {
     let lookalike = get(&router, "/apiary").await;
     assert_eq!(lookalike.status, StatusCode::OK);
     assert_eq!(lookalike.body, INDEX_HTML);
+}
+
+#[tokio::test]
+async fn system_and_links_are_cached_and_only_public() {
+    use contracts::v1::{
+        LinkKind, ServiceLink, ServiceName, SystemInfo, SystemPlatform, TorchState,
+    };
+    use infrastructure::{
+        system::{System, SystemOptions},
+        tunnels::Tunnels,
+    };
+
+    let (_dir, web) = web_fixture();
+    let system = System::new(SystemOptions {
+        comfy_url: Some("https://comfy.example/".to_owned()),
+        jupyter_port: 18888,
+        ..SystemOptions::default()
+    });
+    let router = super::public_with_routes(
+        state(""),
+        web,
+        super::system::routes(system, Tunnels::default()),
+    );
+    let reply = get(&router, "/api/v1/system").await;
+    assert_eq!(reply.status, StatusCode::OK);
+    let snapshot: SystemInfo = serde_json::from_value(reply.json()).unwrap();
+    assert_eq!(snapshot.platform, SystemPlatform::Local);
+    assert_eq!(snapshot.torch.state, TorchState::Pending);
+    assert!(snapshot.gpus.is_empty());
+
+    let reply = get(&router, "/api/v1/links").await;
+    assert_eq!(reply.status, StatusCode::OK);
+    let links: Vec<ServiceLink> = serde_json::from_value(reply.json()).unwrap();
+    let comfy = links
+        .iter()
+        .find(|link| link.service == ServiceName::Comfyui)
+        .unwrap();
+    assert_eq!(comfy.url.as_deref(), Some("https://comfy.example/"));
+    assert_eq!(comfy.kind, LinkKind::Absolute);
+    let jupyter = links
+        .iter()
+        .find(|link| link.service == ServiceName::Jupyter)
+        .unwrap();
+    assert_eq!(jupyter.port, 18888);
+    assert_eq!(jupyter.kind, LinkKind::SameHost);
+
+    let loopback = loopback_router(state(""));
+    assert_eq!(
+        get(&loopback, "/api/v1/system").await.status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        get(&loopback, "/api/v1/links").await.status,
+        StatusCode::NOT_FOUND
+    );
 }
 
 #[tokio::test]

@@ -2,8 +2,9 @@
 //! logging, binds the public and loopback listeners and serves both until SIGTERM or Ctrl-C.
 //!
 //! Shutdown (FR-BE-CFG-6) stops accepting requests and lets in-flight ones finish. It never
-//! touches ComfyUI: `start.sh` decides about that (FR-START-9). WebSocket sessions and the
-//! aria2 daemon do not exist yet; they join the shutdown with their phases.
+//! touches ComfyUI: `start.sh` decides about that (FR-START-9).
+
+mod composition;
 
 use std::{
     net::{Ipv4Addr, SocketAddr},
@@ -11,7 +12,6 @@ use std::{
     sync::Arc,
 };
 
-use application::health::GetHealth;
 use infrastructure::{
     config::{Config, ConfigError},
     fs::metadata_contained,
@@ -20,10 +20,7 @@ use infrastructure::{
 };
 use tokio::{net::TcpListener, sync::watch};
 
-use crate::{
-    build_info,
-    http::{AppState, loopback_router, public_router},
-};
+use crate::build_info;
 
 /// Exit code for an invalid configuration.
 const EXIT_CONFIG: u8 = 2;
@@ -43,6 +40,17 @@ pub async fn run() -> ExitCode {
     for secret in config.secrets() {
         redactor.register_secret(secret.expose());
     }
+    #[cfg(unix)]
+    let _instance_lock = match infrastructure::manager_lock::ManagerLock::try_acquire(
+        std::path::Path::new("/tmp/vjump-manager.lock"),
+    ) {
+        Ok(lock) => lock,
+        Err(error) => {
+            let message = format!("cannot acquire the manager instance lock: {error}");
+            eprintln!("error: {}", redactor.redact(&message));
+            return ExitCode::from(EXIT_FAILURE);
+        }
+    };
     let subscriber = match logging::build(&config.log_path, config.log_level, Arc::clone(&redactor))
     {
         Ok(subscriber) => subscriber,
@@ -55,7 +63,7 @@ pub async fn run() -> ExitCode {
         eprintln!("error: a logging subscriber is already installed");
         return ExitCode::from(EXIT_FAILURE);
     }
-    match serve(config).await {
+    match serve(config, Arc::clone(&redactor)).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             tracing::error!("{message}");
@@ -74,7 +82,7 @@ fn describe_config_error(error: &ConfigError) -> String {
     message
 }
 
-async fn serve(config: Config) -> Result<(), String> {
+async fn serve(config: Config, redactor: Arc<Redactor>) -> Result<(), String> {
     let build = build_info();
     tracing::info!(version = %build.version, commit = %build.commit, "starting vjump-manager");
     match metadata_contained(&config.web_dist, &config.web_dist).await {
@@ -91,25 +99,24 @@ async fn serve(config: Config) -> Result<(), String> {
     let public_listener = bind("public", public_address).await?;
     let loopback_listener = bind("loopback", loopback_address).await?;
 
-    let state = Arc::new(AppState {
-        health: GetHealth::new(build),
-        runpod_pod_id: config.runpod_pod_id,
-    });
-    let public = public_router(Arc::clone(&state), config.web_dist);
-    let loopback = loopback_router(state);
-
     let (stop_sender, stop_receiver) = watch::channel(false);
+    let routes = composition::build(config, build, redactor, stop_receiver.clone()).await?;
     tokio::spawn(async move {
         shutdown_signal().await;
         tracing::info!("shutdown signal received: no longer accepting requests");
         let _ = stop_sender.send(true);
     });
 
-    let public_server =
-        axum::serve(public_listener, public).with_graceful_shutdown(stopped(stop_receiver.clone()));
-    let loopback_server =
-        axum::serve(loopback_listener, loopback).with_graceful_shutdown(stopped(stop_receiver));
+    let public_server = axum::serve(public_listener, routes.public)
+        .with_graceful_shutdown(stopped(stop_receiver.clone()));
+    let loopback_server = axum::serve(loopback_listener, routes.loopback)
+        .with_graceful_shutdown(stopped(stop_receiver));
     let (public_result, loopback_result) = tokio::join!(public_server, loopback_server);
+    routes.hub.wait_for_sessions().await;
+    routes
+        .log_task
+        .await
+        .map_err(|error| format!("log task failed: {error}"))?;
     public_result.map_err(|error| format!("public listener failed: {error}"))?;
     loopback_result.map_err(|error| format!("loopback listener failed: {error}"))?;
     tracing::info!("stopped");

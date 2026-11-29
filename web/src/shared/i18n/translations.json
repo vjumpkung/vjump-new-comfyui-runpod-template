@@ -2,6 +2,7 @@
   "en": {
     "app.name": "Resource Manager",
     "app.skip": "Skip to content",
+    "app.scrollToTop": "Scroll to top",
     "app.navigation": "Main navigation",
     "app.reconnecting": "Reconnecting to Resource Manager…",
     "common.retry": "Retry",
@@ -335,6 +336,7 @@
   "th": {
     "app.name": "Resource Manager",
     "app.skip": "ข้ามไปยังเนื้อหา",
+    "app.scrollToTop": "เลื่อนกลับขึ้นด้านบน",
     "app.navigation": "เมนูหลัก",
     "app.reconnecting": "กำลังเชื่อมต่อกับ Resource Manager อีกครั้ง…",
     "common.retry": "ลองใหม่",

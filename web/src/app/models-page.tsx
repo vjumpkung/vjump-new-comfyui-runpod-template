@@ -71,24 +71,16 @@ export function ModelsPage({
 
   return (
     <>
-      <Section title={t('models.packs')}>
-        <LoadState query={catalog} section={t('models.catalog')}>
-          {(data) => (
-            <Packs
-              catalog={data}
-              previewOptions={manager.packPreview}
-              refreshPacks={manager.refreshPacks}
-              reloadDownloads={manager.reloadDownloads}
-            />
-          )}
-        </LoadState>
-      </Section>
       <Section title={t('models.custom')}>
-        <LoadState query={categories} section={t('common.category')}>
-          {(data) => (
-            <CustomUrl categories={data} submit={submit} pending={pending} submitRef={submitRef} />
-          )}
-        </LoadState>
+        <CustomUrl
+          categories={categories.data}
+          categoriesPending={categories.isPending}
+          categoryError={categories.isError && categories.data === undefined}
+          retryCategories={() => void categories.refetch()}
+          submit={submit}
+          pending={pending}
+          submitRef={submitRef}
+        />
       </Section>
       <Section title={t('models.queue')}>
         <p className="text-label text-muted-foreground">
@@ -106,6 +98,18 @@ export function ModelsPage({
       <Section title={t('library.title')}>
         <LoadState query={categories} section={t('library.title')}>
           {(data) => <LibrarySection categories={data} />}
+        </LoadState>
+      </Section>
+      <Section title={t('models.packs')}>
+        <LoadState query={catalog} section={t('models.catalog')}>
+          {(data) => (
+            <Packs
+              catalog={data}
+              previewOptions={manager.packPreview}
+              refreshPacks={manager.refreshPacks}
+              reloadDownloads={manager.reloadDownloads}
+            />
+          )}
         </LoadState>
       </Section>
     </>

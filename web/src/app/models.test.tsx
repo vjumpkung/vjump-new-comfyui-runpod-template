@@ -99,7 +99,8 @@ async function enterDownload() {
   const textbox = await screen.findByRole('textbox', { name: 'Model URL' })
   fireEvent.change(textbox, { target: { value: modelUrl } })
   expect(screen.getByText('Plain HTTP is unencrypted.')).toBeTruthy()
-  const category = screen.getByRole('combobox', { name: 'Category' })
+  const category = screen.getByRole<HTMLInputElement>('combobox', { name: 'Category' })
+  await waitFor(() => expect(category.disabled).toBe(false))
   fireEvent.keyDown(category, { key: 'ArrowDown' })
   const popup = within(await screen.findByRole('listbox'))
   expect(popup.getAllByRole('option').map((option) => option.textContent)).toEqual([

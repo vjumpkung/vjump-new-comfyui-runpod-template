@@ -31,6 +31,7 @@ import { NodesPage } from './nodes-page'
 import { OutputsPage } from './outputs-page'
 import { Header, pageLabel } from './shell/header'
 import { LoadState } from './shell/load-state'
+import { ScrollToTop } from './shell/scroll-to-top'
 
 /** Tells the plain DOM boot script and its loading state that the app is running. */
 function signalMounted() {
@@ -47,6 +48,7 @@ export function App({ manager }: { manager: ManagerState }) {
     choices: ConflictPolicy[]
   }>()
   const submitRef = useRef<HTMLButtonElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const theme = useResolvedTheme()
   const { status, authEnabled } = useConnection()
   const pollInterval = status === 'reconnecting' ? 5_000 : false
@@ -83,6 +85,7 @@ export function App({ manager }: { manager: ManagerState }) {
     },
   })
   const runtimeProps = { status: runtime.data, pending: lifecycle.isPending, run: lifecycle.mutate }
+  const systemLoading = system.isPending && !system.isFetched
   const disks = system.data?.disks
   const volume = disks?.find(({ mount }) => mount !== '/') ?? disks?.[0]
 
@@ -142,7 +145,9 @@ export function App({ manager }: { manager: ManagerState }) {
             <AlertDescription>{t('app.reconnecting')}</AlertDescription>
           </Alert>
         )}
-        <h1 className="text-headline">{t(pageLabel[page])}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="text-headline">
+          {t(pageLabel[page])}
+        </h1>
         {page === 'overview' && (
           <>
             <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
@@ -151,17 +156,21 @@ export function App({ manager }: { manager: ManagerState }) {
                   {(data) => <SystemDetails system={data} authEnabled={authEnabled} />}
                 </LoadState>
               </Section>
-              <Section title={t('storage.title')}>
-                <LoadState query={system} section={t('storage.title')}>
-                  {({ disks }) => <StorageDetails disks={disks} />}
+              {!systemLoading && (
+                <Section title={t('storage.title')}>
+                  <LoadState query={system} section={t('storage.title')}>
+                    {({ disks }) => <StorageDetails disks={disks} />}
+                  </LoadState>
+                </Section>
+              )}
+            </div>
+            {!systemLoading && (
+              <Section title={t('services.title')}>
+                <LoadState query={links} section={t('services.title')}>
+                  {(data) => <ServiceLinks links={data} />}
                 </LoadState>
               </Section>
-            </div>
-            <Section title={t('services.title')}>
-              <LoadState query={links} section={t('services.title')}>
-                {(data) => <ServiceLinks links={data} />}
-              </LoadState>
-            </Section>
+            )}
           </>
         )}
         {page === 'comfyui' && (
@@ -240,6 +249,7 @@ export function App({ manager }: { manager: ManagerState }) {
         )}
         {page === 'outputs' && <OutputsPage />}
       </main>
+      <ScrollToTop headingRef={headingRef} />
       <ConflictDialog
         choices={conflict?.choices}
         choose={(on_conflict) => {

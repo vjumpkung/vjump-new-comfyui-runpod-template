@@ -5,6 +5,7 @@ import { useId, useState, type RefObject } from 'react'
 import type { DownloadRequest } from '@/shared/api/contracts/DownloadRequest'
 import type { ModelCategory } from '@/shared/api/contracts/ModelCategory'
 import { t } from '@/shared/i18n/t'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/shared/ui/field'
@@ -20,12 +21,18 @@ const examples = [
 ]
 
 export function CustomUrl({
-  categories,
+  categories = [],
+  categoriesPending,
+  categoryError,
+  retryCategories,
   submit,
   pending,
   submitRef,
 }: {
-  categories: ModelCategory[]
+  categories: ModelCategory[] | undefined
+  categoriesPending: boolean
+  categoryError: boolean
+  retryCategories: () => void
   submit: (request: DownloadRequest) => void
   pending: boolean
   submitRef: RefObject<HTMLButtonElement | null>
@@ -90,6 +97,7 @@ export function CustomUrl({
           <Field>
             <FieldLabel htmlFor={`${id}-category`}>{t('common.category')}</FieldLabel>
             <Combobox.Root
+              disabled={categoriesPending || categoryError}
               items={choices}
               value={category}
               onValueChange={setCategory}
@@ -98,7 +106,7 @@ export function CustomUrl({
               <div className="relative">
                 <Combobox.Input
                   id={`${id}-category`}
-                  placeholder={t('models.custom.search')}
+                  placeholder={t(categoriesPending ? 'common.loading' : 'models.custom.search')}
                   className={`${inputClass} pr-11`}
                 />
                 <Combobox.Trigger
@@ -132,6 +140,16 @@ export function CustomUrl({
                 </Combobox.Positioner>
               </Combobox.Portal>
             </Combobox.Root>
+            {categoryError && (
+              <Alert>
+                <AlertDescription className="flex flex-wrap items-center gap-3">
+                  {t('error.load', { section: t('common.category') })}
+                  <Button type="button" variant="outline" onClick={retryCategories}>
+                    {t('common.retry')}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
           </Field>
         </div>
       </FieldGroup>

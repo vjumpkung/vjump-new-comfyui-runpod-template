@@ -21,7 +21,7 @@ function Navigation({ page, mobile = false }: NavigationProps & { mobile?: boole
   return (
     <nav
       aria-label={t('app.navigation')}
-      className={mobile ? 'min-w-0 overflow-x-auto md:hidden' : 'hidden md:block'}
+      className={mobile ? 'min-w-0 overflow-x-auto lg:hidden' : 'hidden lg:block'}
     >
       <ul
         className={
@@ -56,10 +56,12 @@ export function Header({ page, runtime }: NavigationProps & { runtime: RuntimeCo
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-[12px]">
       <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-2 px-6 sm:px-8 lg:gap-4">
-        <span className="text-row-title text-foreground">{t('app.name')}</span>
+        <span className="min-w-0 text-row-title wrap-anywhere text-foreground">
+          {t('app.name')}
+        </span>
         <div className="flex shrink-0 items-center gap-2 lg:gap-4">
           <Navigation page={page} />
-          <div className="hidden h-6 border-l md:block" aria-hidden="true" />
+          <div className="hidden h-6 border-l lg:block" aria-hidden="true" />
           <RuntimeControls {...runtime} compact />
           <ThemeToggle />
         </div>

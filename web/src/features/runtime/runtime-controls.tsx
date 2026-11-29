@@ -74,7 +74,7 @@ export function RuntimeControls({
         <DropdownMenu>
           <DropdownMenuTrigger
             ref={menuTrigger}
-            render={<Button variant="outline" className={`${tone} px-3`} />}
+            render={<Button variant="outline" className={`${tone} px-3 hover:text-foreground`} />}
             aria-label={`${t('runtime.actions')} · ${label}`}
           >
             <span role="status">{label}</span>
@@ -101,7 +101,11 @@ export function RuntimeControls({
           className="flex flex-wrap items-center gap-2"
           aria-busy={pending}
         >
-          <Badge variant="outline" role="status" className={`${tone} h-auto px-3 py-1 text-label`}>
+          <Badge
+            variant="outline"
+            role="status"
+            className={`${tone} h-auto px-3 py-1 text-(length:--text-label) leading-(--text-label--line-height)`}
+          >
             {label}
           </Badge>
           {controls.map(({ action, Icon }) => (

@@ -282,6 +282,7 @@
   }
   html {
     scrollbar-color: var(--border) transparent;
+    scrollbar-gutter: stable;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

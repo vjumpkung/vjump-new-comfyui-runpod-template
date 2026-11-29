@@ -66,7 +66,7 @@ Every legacy capability maps to a requirement, or to an explicit drop with its r
 
 ## 2. Decision log
 
-These decisions were made on 2026-11-27 by advisor review, unless noted. D-31..D-43 were made on 2026-11-29. Change one only through a new `D-n` that supersedes it.
+These decisions were made on 2026-11-27 by advisor review, unless noted. D-31..D-45 were made on 2026-11-29. Change one only through a new `D-n` that supersedes it.
 
 | ID | Decision | Why |
 |---|---|---|
@@ -113,6 +113,8 @@ These decisions were made on 2026-11-27 by advisor review, unless noted. D-31..D
 | D-41 | The boot logger ignores TERM/INT. The boot trap leaves the manager running for up to 12 s after stop is accepted, until the process PID file is removed. See FR-START-1 and FR-START-9. | Keeps the output pipe open during Tini shutdown and lets the supervisor finish its 10 s stop escalation window. |
 | D-42 | PH2 applies snapshot and action feedback rules to its implemented endpoints. Queue progress coalescing, token/conflict prompts and the 500-job idle test follow the real queue in PH3. Later feature snapshots arrive with their features. See FR-BE-WS-4, FR-FE-SHELL-4, FR-FE-CLI-2 and NFR-PERF-1. | Keeps PH2 verification on real runtime and log data and exercises queue behavior against its actual implementation. |
 | D-43 | The runtime launcher calls Linux `setsid` before starting Bash. Bash waits for the manager to record its identity, then runs the legacy command with detached output. See FR-BE-RUN-2. | Prevents ComfyUI from starting without a PID record if the manager dies during launch. |
+| D-44 | Authenticated HF fallback uses an ephemeral loopback relay for aria2. The relay forwards authorization to the original HTTPS HF origin and permanently strips it when the origin changes. See FR-BE-DL-12 and NFR-SEC-2. | aria2 can replay custom headers on redirects. The relay controls each outbound request. |
+| D-45 | Catalog and download history persist only replayable public URLs. Public pack previews give redacted URLs opaque selection fragments. A restart-interrupted private download requires resubmitting the original URL. See FR-BE-CAT-2/3/7 and FR-BE-DL-16. | Preserves usable cache entries and keeps opaque query data and private Drive resource keys out of state. |
 
 ## 3. Items to validate
 

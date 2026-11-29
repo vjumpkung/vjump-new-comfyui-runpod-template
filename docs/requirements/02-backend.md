@@ -73,6 +73,8 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 | FR-BE-CAT-8 | P0 | PH3 | **Manual refresh.** `POST /api/v1/catalog/refresh` bypasses the TTL and emits `catalog.updated`. |
 | FR-BE-CAT-9 | P1 | PH5 | Preview shows each item's size from a `HEAD` request, or the HF/CivitAI API, with at most 8 requests at a time. Items whose target file already exists are marked `present`. |
 
+PH3 keeps pack URLs with private query data in memory and omits them from the disk cache. A resource list containing a private download URL stays in memory for its cache lifetime. Public previews keep an opaque fragment on redacted URLs so selections still identify the corresponding entries (D-45).
+
 ## 7. Downloads (FR-BE-DL)
 
 | ID | Pri | Ph | Requirement |
@@ -96,6 +98,10 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 | FR-BE-DL-17 | P0 | PH3 | **Export** the history (or selected ids) as a resource list `[{name,url,type}]`, the legacy export format. |
 | FR-BE-DL-18 | P0 | PH3 | **`PRE_DOWNLOAD_MODEL_URL`.** `start.sh` calls `vjump-manager downloads import "$PRE_DOWNLOAD_MODEL_URL"`, which imports the list once per boot (replaces `pre_download_model.py`, D-21). |
 | FR-BE-DL-19 | P1 | PH5 | Global bandwidth cap (`aria2.changeGlobalOption max-overall-download-limit`), set at runtime from Settings. |
+
+The HF fallback passes the Bearer header to aria2 through RPC. The transfer uses a per-job loopback relay that forwards credentials to the original HTTPS HF origin and strips them permanently on an origin change (D-44).
+
+Direct URLs with opaque query data and Drive URLs with a resource key stay in memory. If restart interrupts one of these jobs, the queue records `cancelled_by_restart` and the original URL can be resubmitted (D-45).
 
 ## 8. Custom nodes (FR-BE-NODE)
 

@@ -51,6 +51,8 @@ Every wire type is defined once in `crates/contracts`, and every shape has a JSO
 
 `/internal/v1/*` (loopback port only): POST `runtime/{start,stop,restart}`, GET `runtime/status`, POST `downloads/import` (`{url}`), used by the CLI (FR-BE-CFG-1).
 
+Loopback download import returns `202 {received}` once the list is validated and scheduled. Submit the public v1 import to get per-item admission results. The bundled catalog uses `fetched_at_ms: 0` when there is no fetch timestamp.
+
 ## 3. Key DTOs
 
 ```text

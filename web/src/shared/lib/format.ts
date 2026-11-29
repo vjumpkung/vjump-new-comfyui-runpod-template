@@ -1,4 +1,5 @@
 const decimal = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
+const dateTime = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
 const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']
 
 export function formatBytes(bytes: number): string {
@@ -13,4 +14,8 @@ export function formatBytes(bytes: number): string {
 
 export function formatNumber(value: number): string {
   return decimal.format(value)
+}
+
+export function formatDateTime(epochMs: number): string {
+  return dateTime.format(epochMs)
 }

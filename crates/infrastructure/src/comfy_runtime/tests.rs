@@ -169,14 +169,29 @@ async fn a_held_maintenance_permit_blocks_runtime_actions_and_a_node_job_waits_f
     let socket = listener().await;
     let port = socket.local_addr().unwrap().port();
     drop(socket);
-    let runtime = ComfyRuntime::with_pid_file(
-        settings(&dir, port),
-        dir.path().join("p.pid"),
-        Vec::new,
-        |_| {},
+    std::fs::write(
+        dir.path().join("fixture.py"),
+        r#"
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import signal
+import sys
+import time
+
+def stop(_signal, _frame):
+    time.sleep(0.4)
+    sys.exit(0)
+
+signal.signal(signal.SIGTERM, stop)
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), SimpleHTTPRequestHandler).serve_forever()
+"#,
     )
-    .await
     .unwrap();
+    std::fs::write(dir.path().join("system_stats"), "{}").unwrap();
+    let mut options = settings(&dir, port);
+    options.command = format!("python3 fixture.py {port}");
+    let runtime = ComfyRuntime::with_pid_file(options, dir.path().join("p.pid"), Vec::new, |_| {})
+        .await
+        .unwrap();
 
     let permit = runtime.maintenance().await;
     assert_eq!(runtime.start().await, Err(ActionError::Busy));
@@ -216,16 +231,34 @@ async fn a_held_maintenance_permit_blocks_runtime_actions_and_a_node_job_waits_f
         runtime.try_maintenance().is_ok(),
         "the job released the gate"
     );
-    jobs.shutdown().await;
-
     // The gate adapter reports the lifecycle and restarts under the permit it holds.
     let gate = ComfyMaintenance::new(runtime.clone());
     let session = gate.acquire().await;
     assert!(!session.is_running());
     assert_eq!(runtime.start().await, Err(ActionError::Busy));
     session.restart().await.unwrap();
-    let started = until(&runtime, |status| status.pid.is_some()).await;
-    assert!(started.pid.is_some());
+    let started = until(&runtime, |status| status.state == RuntimeState::Running).await;
+
+    let job = jobs
+        .submit_v1(vec![url("restart-after-install")])
+        .await
+        .unwrap();
+    let done = finished(&jobs, job.id()).await;
+    assert!(done.restarted(), "{}", done.message());
+    let replacement = runtime.snapshot();
+    assert!(replacement.pid.is_some());
+    assert_ne!(
+        replacement.pid, started.pid,
+        "the job waits for the new process"
+    );
+    assert_eq!(
+        until(&runtime, |status| status.state == RuntimeState::Running)
+            .await
+            .pid,
+        replacement.pid
+    );
+    jobs.shutdown().await;
+
     runtime.stop().await.unwrap();
     until(&runtime, |status| status.state == RuntimeState::Stopped).await;
 }

@@ -521,11 +521,16 @@ impl MaintenanceSession for ComfySession {
 
     fn restart(self: Box<Self>) -> PortFuture<'static, Result<(), String>> {
         Box::pin(async move {
-            self.permit
-                .restart()
+            let status = self
+                .permit
+                .restart_to_launch()
                 .await
-                .map(drop)
-                .map_err(|error| error.to_string())
+                .map_err(|error| error.to_string())?;
+            if status.state == RuntimeState::Starting && status.pid.is_some() {
+                Ok(())
+            } else {
+                Err("Could not restart ComfyUI. Check its runtime status.".to_owned())
+            }
         })
     }
 }

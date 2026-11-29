@@ -25,6 +25,7 @@ use domain::comfy_runtime::{ProcessIdentity, RuntimeState, RuntimeStatus};
 use tokio::{
     net::TcpStream,
     sync::{Mutex, OwnedMutexGuard},
+    task::JoinHandle,
     time::{self, Instant, MissedTickBehavior},
 };
 
@@ -179,18 +180,33 @@ impl MaintenancePermit {
         self.change(RuntimeAction::Restart).await
     }
 
+    /// Wait for the stop and launch effects, leaving readiness checks to the monitor.
+    pub(crate) async fn restart_to_launch(self) -> Result<RuntimeStatus, ActionError> {
+        let (_, task) = self.schedule(RuntimeAction::Restart).await?;
+        task.await.map_err(|_| ActionError::Internal)
+    }
+
     async fn change(self, action: RuntimeAction) -> Result<RuntimeStatus, ActionError> {
+        let (snapshot, _) = self.schedule(action).await?;
+        Ok(snapshot)
+    }
+
+    async fn schedule(
+        self,
+        action: RuntimeAction,
+    ) -> Result<(RuntimeStatus, JoinHandle<RuntimeStatus>), ActionError> {
         let mut supervisor = Arc::clone(&self.inner.supervisor).lock_owned().await;
         let plan = supervisor.plan(action).await?;
         let snapshot = supervisor.status().clone();
-        tokio::spawn(async move {
+        let task = tokio::spawn(async move {
             let Self {
                 inner: _inner,
                 guard: _guard,
             } = self;
             supervisor.execute(plan).await;
+            supervisor.status().clone()
         });
-        Ok(snapshot)
+        Ok((snapshot, task))
     }
 }
 

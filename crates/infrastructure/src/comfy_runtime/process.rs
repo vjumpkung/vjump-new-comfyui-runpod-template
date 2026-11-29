@@ -133,7 +133,7 @@ impl Process {
             Some(stat) if stat.is_leader(self.identity) => {
                 let status = match self.child.as_mut() {
                     Some(child) => {
-                        // A thread-group leader can be a zombie while other threads live.
+                        // A departing child can be visible in proc before it is waitable.
                         let Some(status) = child.try_wait()? else {
                             return Ok(ProcessState::Alive);
                         };
@@ -150,30 +150,23 @@ impl Process {
     pub(super) fn stop(&mut self) -> io::Result<()> {
         let mut group = ProcessGroup::new(self)?;
         group.signal(libc::SIGTERM)?;
-        if group.wait_until_empty(TERM_GRACE)? {
-            return self.reap();
-        }
-        group.signal(libc::SIGKILL)?;
-        if group.wait_until_empty(KILL_GRACE)? {
-            self.reap()
-        } else {
-            Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                "the owned process group is still alive",
-            ))
-        }
-    }
-
-    fn reap(&mut self) -> io::Result<()> {
-        if let Some(child) = self.child.as_mut()
-            && child.try_wait()?.is_none()
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                "the owned process has not exited",
-            ));
+        if !group.wait_until_empty(TERM_GRACE)? {
+            group.signal(libc::SIGKILL)?;
+            if !group.wait_until_empty(KILL_GRACE)? {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "the owned process group is still alive",
+                ));
+            }
         }
         Ok(())
+    }
+
+    fn try_reap(&mut self) -> io::Result<bool> {
+        match self.child.as_mut() {
+            Some(child) => Ok(child.try_wait()?.is_some()),
+            None => Ok(true),
+        }
     }
 }
 
@@ -191,13 +184,13 @@ enum SignalMode {
 }
 
 struct ProcessGroup<'a> {
-    leader: &'a Process,
+    leader: &'a mut Process,
     mode: SignalMode,
     members: Vec<ProcDir>,
 }
 
 impl<'a> ProcessGroup<'a> {
-    fn new(leader: &'a Process) -> io::Result<Self> {
+    fn new(leader: &'a mut Process) -> io::Result<Self> {
         let mode = if leader.child.is_some() {
             SignalMode::ChildGroup
         } else {
@@ -248,7 +241,8 @@ impl<'a> ProcessGroup<'a> {
         let deadline = Instant::now() + timeout;
         loop {
             self.refresh_members()?;
-            if !self.any_alive()? {
+            // Reaping releases the PGID pin for a direct child. Only do it after the group is empty.
+            if !self.any_alive()? && self.leader.try_reap()? {
                 return Ok(true);
             }
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -399,6 +393,7 @@ struct ProcStat {
     state: u8,
     group: i32,
     session: i32,
+    threads: u32,
     start_time: u64,
     exit_status: Option<ExitStatus>,
 }
@@ -412,7 +407,8 @@ impl ProcStat {
         let state = *fields.next()?.as_bytes().first()?;
         let group = fields.nth(1)?.parse().ok()?;
         let session = fields.next()?.parse().ok()?;
-        let start_time = fields.nth(15)?.parse().ok()?;
+        let threads = fields.nth(13)?.parse().ok()?;
+        let start_time = fields.nth(1)?.parse().ok()?;
         let exit_status = fields
             .nth(29)
             .and_then(|field| field.parse().ok())
@@ -421,13 +417,15 @@ impl ProcStat {
             state,
             group,
             session,
+            threads,
             start_time,
             exit_status,
         })
     }
 
     fn alive(&self) -> bool {
-        !matches!(self.state, b'Z' | b'X' | b'x')
+        // The leader can exit before the last thread, in which case Linux cannot reap it yet.
+        self.threads > 1 || !matches!(self.state, b'Z' | b'X' | b'x')
     }
 
     fn in_group(&self, group: i32) -> bool {
@@ -556,6 +554,50 @@ mod tests {
     }
 
     #[test]
+    fn stop_waits_for_worker_threads_after_the_leader_exits() {
+        let dir = tempfile::tempdir().unwrap();
+        let pid_file = dir.path().join("fixture.pid");
+        fs::write(
+            dir.path().join("fixture.py"),
+            r#"
+import ctypes
+import os
+import signal
+import threading
+import time
+
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+
+def finish_on_term():
+    signal.sigwait({signal.SIGTERM})
+    time.sleep(0.3)
+    os._exit(0)
+
+threading.Thread(target=finish_on_term).start()
+ctypes.CDLL(None).pthread_exit(None)
+"#,
+        )
+        .unwrap();
+        let mut process =
+            Process::launch(&settings(dir.path(), "python3 fixture.py"), &pid_file).unwrap();
+        until(|| {
+            process
+                .dir
+                .stat()
+                .unwrap()
+                .filter(|stat| stat.state == b'Z')
+        });
+
+        let mut adopted = Process::adopt(&pid_file).unwrap().unwrap();
+        assert!(matches!(adopted.inspect().unwrap(), ProcessState::Alive));
+        process.stop().unwrap();
+        assert!(matches!(
+            process.inspect().unwrap(),
+            ProcessState::Exited { code: Some(0), .. }
+        ));
+    }
+
+    #[test]
     fn adopted_group_member_descriptors_support_term_then_kill() {
         let dir = tempfile::tempdir().unwrap();
         let pid_file = dir.path().join("fixture.pid");
@@ -575,9 +617,9 @@ mod tests {
                 .ok()
         });
         let child = ProcDir::open(child).unwrap().unwrap();
-        let adopted = Process::adopt(&pid_file).unwrap().unwrap();
+        let mut adopted = Process::adopt(&pid_file).unwrap().unwrap();
         let mut group = ProcessGroup {
-            leader: &adopted,
+            leader: &mut adopted,
             mode: SignalMode::MemberFds,
             members: Vec::new(),
         };
@@ -586,6 +628,6 @@ mod tests {
         group.signal(libc::SIGKILL).unwrap();
         assert!(group.wait_until_empty(KILL_GRACE).unwrap());
         assert!(child.stat().unwrap().is_none_or(|stat| !stat.alive()));
-        original.reap().unwrap();
+        until(|| original.try_reap().unwrap().then_some(()));
     }
 }

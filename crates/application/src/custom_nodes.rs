@@ -149,9 +149,8 @@ pub trait MaintenanceSession: Send {
     /// Whether ComfyUI is running under the manager.
     fn is_running(&self) -> bool;
 
-    /// Restarts ComfyUI once, still under the gate. Consumes the session: the hold on the gate
-    /// passes to the restart and lasts until the restart has finished, which may be after the
-    /// returned future completes.
+    /// Stops ComfyUI and launches its replacement under the gate. Consumes the session and
+    /// completes when the replacement has launched or the restart has failed.
     fn restart(self: Box<Self>) -> PortFuture<'static, Result<(), String>>;
 }
 

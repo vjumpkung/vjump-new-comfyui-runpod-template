@@ -168,8 +168,7 @@ WORKDIR /notebooks
 COPY docker/config.ini ./ComfyUI/user/__manager__/config.ini
 COPY docker/extra_model_paths.yaml ./ComfyUI/extra_model_paths.yaml
 
-# PH1 start.sh only runs the manager (D-36); the other boot scripts arrive in PH2.
-COPY docker/start.sh /notebooks/start.sh
+COPY --chmod=755 docker/start.sh docker/gpu_info.sh docker/start_process.sh docker/stop_process.sh /notebooks/
 
 COPY --from=rust-builder /src/target/release/vjump-manager /opt/vjump-manager/bin/vjump-manager
 COPY --from=web-builder /src/web/dist /opt/vjump-manager/web/
@@ -202,7 +201,10 @@ RUN apt-get update && \
     ca-certificates \
     curl \
     git \
-    python3 && \
+    nginx \
+    procps \
+    python3 \
+    tini && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* && \
     mkdir -p /notebooks
 
@@ -210,7 +212,8 @@ COPY --from=rust-builder /src/target/release/vjump-manager /opt/vjump-manager/bi
 COPY --from=web-builder /src/web/dist /opt/vjump-manager/web/
 RUN ln -s /opt/vjump-manager/bin/vjump-manager /usr/local/bin/vjump-manager
 
-# PH1 smoke image copies only files that exist (D-36); fake_comfy.py arrives in PH2.
-COPY docker/test/smoke.sh /opt/smoke/smoke.sh
+COPY docker/nginx_comfyui_conf.conf /etc/nginx/sites-enabled/nginx_comfyui_conf.conf
+COPY --chmod=755 docker/start.sh docker/gpu_info.sh docker/start_process.sh docker/stop_process.sh /notebooks/
+COPY docker/test/smoke.sh docker/test/fake_comfy.py /opt/smoke/
 
 CMD ["/bin/bash", "/opt/smoke/smoke.sh"]

@@ -24,11 +24,14 @@ use crate::http::{
     ws::{QUEUE_CAPACITY, WsHub},
 };
 
+use super::acquisition;
+
 pub(super) struct Routes {
     pub public: Router,
     pub loopback: Router,
     pub hub: WsHub,
     pub log_task: JoinHandle<()>,
+    pub acquisition_task: JoinHandle<Result<(), String>>,
 }
 
 pub(super) async fn build(
@@ -40,9 +43,10 @@ pub(super) async fn build(
     let (events, _) = broadcast::channel(QUEUE_CAPACITY);
     let log = Arc::new(ProgramLog::new(
         config.runtime.program_log.clone(),
-        redactor,
+        Arc::clone(&redactor),
     ));
     let runtime = create_runtime(&config, &log, &events).await?;
+    let acquisition = acquisition::start(&config, redactor, stop.clone(), events.clone()).await?;
     let system = start_system(&config, &build, &stop, &events);
     let tunnel_events = events.clone();
     let tunnels = Tunnels::start(
@@ -89,14 +93,19 @@ pub(super) async fn build(
         Arc::clone(&common),
         config.web_dist,
         public_runtime_routes(runtime.clone(), log, hub.clone())
-            .merge(system::routes(system, tunnels)),
+            .merge(system::routes(system, tunnels))
+            .merge(acquisition.public),
     );
-    let loopback = loopback_with_routes(common, loopback_runtime_routes(runtime));
+    let loopback = loopback_with_routes(
+        common,
+        loopback_runtime_routes(runtime).merge(acquisition.loopback),
+    );
     Ok(Routes {
         public,
         loopback,
         hub,
         log_task,
+        acquisition_task: acquisition.task,
     })
 }
 

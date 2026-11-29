@@ -2,12 +2,15 @@
 //! router (LEG routes and `/internal/v1`). The loopback router never serves
 //! static files and never binds a non-loopback address (FR-BE-CFG-3).
 
+pub(crate) mod downloads;
 mod error;
 mod health;
 mod layers;
 pub(crate) mod legacy;
 mod logs;
+pub(crate) mod model_catalog;
 pub(crate) mod runtime;
+pub(crate) mod settings;
 mod static_files;
 pub(crate) mod system;
 pub(crate) mod ws;

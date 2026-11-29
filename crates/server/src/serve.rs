@@ -4,6 +4,7 @@
 //! Shutdown (FR-BE-CFG-6) stops accepting requests and lets in-flight ones finish. It never
 //! touches ComfyUI: `start.sh` decides about that (FR-START-9).
 
+mod acquisition;
 mod composition;
 
 use std::{
@@ -113,6 +114,10 @@ async fn serve(config: Config, redactor: Arc<Redactor>) -> Result<(), String> {
         .with_graceful_shutdown(stopped(stop_receiver));
     let (public_result, loopback_result) = tokio::join!(public_server, loopback_server);
     routes.hub.wait_for_sessions().await;
+    routes
+        .acquisition_task
+        .await
+        .map_err(|error| format!("download task failed: {error}"))??;
     routes
         .log_task
         .await

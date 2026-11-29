@@ -9,8 +9,10 @@ use std::{collections::HashMap, ffi::OsString, fmt, net::IpAddr, path::PathBuf};
 use thiserror::Error;
 use tracing::Level;
 
+mod downloads;
 mod runtime;
 
+pub use downloads::DownloadsConfig;
 pub use runtime::{RuntimeConfig, ServicesConfig};
 
 /// Public listener address.
@@ -114,6 +116,8 @@ pub struct Config {
     pub runtime: RuntimeConfig,
     /// Service links and tunnel settings.
     pub services: ServicesConfig,
+    /// Model resource paths, queue limits and catalog source.
+    pub downloads: DownloadsConfig,
 }
 
 impl Config {
@@ -148,6 +152,7 @@ impl Config {
         let manager_auth_token = reader.secret(MANAGER_AUTH_TOKEN);
         let runtime = RuntimeConfig::read(&mut reader);
         let services = ServicesConfig::read(&mut reader, port, runtime.port);
+        let downloads = DownloadsConfig::read(&mut reader);
         if port == internal
             && !reader.has_problem(PORT)
             && !reader.has_problem(MANAGER_INTERNAL_PORT)
@@ -181,6 +186,7 @@ impl Config {
             manager_auth_token,
             runtime,
             services,
+            downloads,
         })
     }
 
@@ -252,7 +258,9 @@ impl Reader {
         for (key, value) in vars {
             let key: OsString = key.into();
             if let Some(key) = key.to_str()
-                && (KNOWN_KEYS.contains(&key) || runtime::is_known_key(key))
+                && (KNOWN_KEYS.contains(&key)
+                    || runtime::is_known_key(key)
+                    || downloads::is_known_key(key))
             {
                 values.insert(key.to_owned(), value.into());
             }

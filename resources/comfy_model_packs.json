@@ -1,0 +1,566 @@
+{
+  "Stable Diffusion": [
+    {
+      "name": "Stable Diffusion 1.5",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/sd15_list.json"
+    }
+  ],
+  "SDXL": [
+    {
+      "name": "SDXL",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/sdxl_list.json"
+    },
+    {
+      "name": "Pony V6",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/pony.json"
+    },
+    {
+      "name": "IllustriousXL v0.1",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/IL_list.json"
+    },
+    {
+      "name": "NoobAI",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/noobai_list.json"
+    }
+  ],
+  "Flux.1": [
+    {
+      "name": "Flux.1 Dev fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flux_fp8_list.json"
+    },
+    {
+      "name": "Flux.1 Krea Dev fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flux_krea.json"
+    },
+    {
+      "name": "Flux.1 Kontext Dev fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flux_kontext_dev.json"
+    }
+  ],
+  "Flux.2": [
+    {
+      "name": "Flux.2 Dev fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flux_2_dev.json"
+    },
+    {
+      "name": "Flux.2 Klein 4B Base",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flux2_klein_4b_base.json"
+    },
+    {
+      "name": "Flux.2 Klein 4B",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flux2_klein_4b.json"
+    },
+    {
+      "name": "Flux.2 Klein 9B Base",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flux2_klein_9b_base.json"
+    },
+    {
+      "name": "Flux.2 Klein 9B",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flux2_klein_9b.json"
+    },
+    {
+      "name": "Flux.2 Klein 9B KV",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/flux_2_klein_9b_kv.json"
+    }
+  ],
+  "Flux.3": [
+    {
+      "name": "Flux.3 Klein Base",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flux_3_klein_base.json"
+    },
+    {
+      "name": "Flux.3 Klein Distilled",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flux_3_klein_distilled.json"
+    }
+  ],
+  "HiDream": [
+    {
+      "name": "HiDream-I1 Full",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/hidream-full.json"
+    },
+    {
+      "name": "HiDream-I1 Dev",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/hidream-dev.json"
+    },
+    {
+      "name": "HiDream-I1 Fast",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/hidream-fast.json"
+    },
+    {
+      "name": "HiDream-E1",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/hidream-e1_full.json"
+    },
+    {
+      "name": "HiDream-E1.1",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/hidream-e1_1.json"
+    },
+    {
+      "name": "HiDream-O1",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/hidream_o1.json"
+    },
+    {
+      "name": "HiDream-O1 Dev",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/hidream_o1_dev.json"
+    }
+  ],
+  "Hunyuan Video": [
+    {
+      "name": "Hunyuan Video T2V fp16",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/hunyuan_video_text_to_video_fp16.json"
+    },
+    {
+      "name": "Hunyuan Video I2V fp16",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/hunyuan_video_image_to_video_720p_bf16.json"
+    },
+    {
+      "name": "Hunyuan Video 1.5 T2V",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/hy_1_5_t2v.json"
+    },
+    {
+      "name": "Hunyuan Video 1.5 I2V",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/hy_1_5_i2v.json"
+    }
+  ],
+  "WAN Video": [
+    {
+      "name": "WAN2.1 1.3B T2V 480p fp16",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan2.1_t2v_1.3B_fp16.json"
+    },
+    {
+      "name": "WAN2.1 14B T2V 480p fp16",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan2.1_t2v_14B_fp16.json"
+    },
+    {
+      "name": "WAN2.1 I2V 480p fp16",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan2.1_i2v_480p_14B_fp16.json"
+    },
+    {
+      "name": "WAN2.1 I2V 720p fp16",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan2.1_i2v_720p_14B_fp16.json"
+    },
+    {
+      "name": "WAN2.1 VACE 1.3B fp16",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan2.1_vace_1.3B_fp16.json"
+    },
+    {
+      "name": "WAN2.1 VACE 14B fp16",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan2.1_vace_14B_fp16.json"
+    },
+    {
+      "name": "WAN2.1 VACE 14B fp16 Kijai",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan2.1_vace_14B_fp16_kijai.json"
+    },
+    {
+      "name": "WAN2.1 SteadyDancer",
+      "url": "https://gist.githubusercontent.com/vjumpkung/6fc43c6a2192e2c182862e7caa3150e9/raw/662cc8f4dc32fd9b0580e742bdb67bcfa3de49fd/wan-steadydancer-kijai.json"
+    },
+    {
+      "name": "WAN2.1 InfiniteTalk fp8 Kijai",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/infinite_talk_kj.json"
+    },
+    {
+      "name": "WAN2.1 InfiniteTalk fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/infinite_talk_native.json"
+    },
+    {
+      "name": "WAN2.1 SCAIL",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/scail.json"
+    },
+    {
+      "name": "WAN2.1 FlashVSR",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/flash_vsr.json"
+    },
+    {
+      "name": "WAN2.2 TI2V 5B fp16",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan22_5B_ti2v.json"
+    },
+    {
+      "name": "WAN2.2 T2V 14B fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan22_14B_t2v.json"
+    },
+    {
+      "name": "WAN2.2 I2V 14B fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan22_14B_i2v.json"
+    },
+    {
+      "name": "WAN2.1 Alpha",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/wan_2_1_alpha.json"
+    },
+    {
+      "name": "WAN2.1 SCAIL 2",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/scail_2_int8_convrot.json"
+    },
+    {
+      "name": "WAN Animate 2",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/wan_animate_2.json"
+    }
+  ],
+  "LTX2": [
+    {
+      "name": "LTX2 fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_fp8.json"
+    },
+    {
+      "name": "LTX2 fp8 (Split Version)",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_fp8_kj.json"
+    },
+    {
+      "name": "LTX2 Distilled fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_distilled_fp8.json"
+    },
+    {
+      "name": "LTX2 Detailer LoRA",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_detailer_lora.json"
+    },
+    {
+      "name": "LTX2 Control LoRA",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_control_lora.json"
+    }
+  ],
+  "LTX2.3": [
+    {
+      "name": "LTX2.3 fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_3.json"
+    },
+    {
+      "name": "LTX2.3 int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_3_int8_convrot.json"
+    },
+    {
+      "name": "LTX2.3 fp8 (Split Version)",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_3_kj.json"
+    },
+    {
+      "name": "LTX2.3 int8 ConvRot (Split Version)",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_3_kj_int8_convrot.json"
+    }
+  ],
+  "LTX2.5": [
+    {
+      "name": "LTX2.5 Dev int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_5.json"
+    },
+    {
+      "name": "LTX2.5 Distilled int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ltx2_5_distilled.json"
+    }
+  ],
+  "Qwen Image": [
+    {
+      "name": "Qwen Image fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_fp8.json"
+    },
+    {
+      "name": "Qwen Image Edit fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_edit_fp8.json"
+    },
+    {
+      "name": "Qwen Image Edit 2509 fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_edit_2509_fp8.json"
+    },
+    {
+      "name": "Qwen Image Edit 2511 fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_edit_2511.json"
+    },
+    {
+      "name": "Qwen Image Edit 2511 int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_edit_2511_int8_convrot.json"
+    },
+    {
+      "name": "Qwen Image Layered fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_layered.json"
+    },
+    {
+      "name": "Qwen Image Layered int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_layered_int8_convrot.json"
+    },
+    {
+      "name": "Qwen Image 2512 fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_2512_fp8.json"
+    },
+    {
+      "name": "Qwen Image 2512 int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_2512_int8_convrot.json"
+    },
+    {
+      "name": "Qwen Image 2.1",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_2_1.json"
+    },
+    {
+      "name": "Qwen Image 2.1 Turbo",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/qwen_image_2_1_turbo.json"
+    }
+  ],
+  "Kandinsky 5 Lite": [
+    {
+      "name": "Kandinsky 5 Lite T2V",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/kandinsky5lite_t2v.json"
+    },
+    {
+      "name": "Kandinsky 5 Lite I2V",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/kandinsky5lite_i2v.json"
+    },
+    {
+      "name": "Kandinsky 5 Lite T2I",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/kandinsky5lite_t2i.json"
+    }
+  ],
+  "Z-Image": [
+    {
+      "name": "Z-Image Turbo int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/z_turbo_int8_convrot.json"
+    },
+    {
+      "name": "Z-Image int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/z_image_int8_convrot.json"
+    }
+  ],
+  "Longcat Video": [
+    {
+      "name": "Longcat Video fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/longcat.json"
+    },
+    {
+      "name": "Longcat Video Avatar fp8",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/longcat_avatar.json"
+    }
+  ],
+  "Longcat Image": [
+    {
+      "name": "Longcat Image",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/longcat_image.json"
+    },
+    {
+      "name": "Longcat Image Turbo",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/longcat_image_turbo.json"
+    },
+    {
+      "name": "Longcat Image Edit",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/longcat_image_edit.json"
+    },
+    {
+      "name": "Longcat Image Edit Turbo",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/longcat_image_edit_turbo.json"
+    }
+  ],
+  "Ernie Image": [
+    {
+      "name": "Ernie Image",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ernie_image.json"
+    },
+    {
+      "name": "Ernie Image Turbo",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ernie_image_turbo.json"
+    }
+  ],
+  "Ideogram": [
+    {
+      "name": "Ideogram 4 int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ideogram_4_int8_convrot.json"
+    }
+  ],
+  "Microsoft": [
+    {
+      "name": "Lens",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ms_lens.json"
+    },
+    {
+      "name": "Lens Turbo",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ms_lens_turbo.json"
+    }
+  ],
+  "Boogu": [
+    {
+      "name": "Boogu Image Edit int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/boogu_image_edit_int8_convrot.json"
+    },
+    {
+      "name": "Boogu Image Edit Turbo int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/boogu_image_edit_turbo_int8_convrot.json"
+    },
+    {
+      "name": "Boogu Image Turbo int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/boogu_image_turbo_int8_convrot.json"
+    }
+  ],
+  "Krea 2": [
+    {
+      "name": "Krea 2 Turbo int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/krea_2_turbo_int8_convrot.json"
+    },
+    {
+      "name": "Krea 2 Raw int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/krea_2_raw_int8_convrot.json"
+    }
+  ],
+  "Mage Flow": [
+    {
+      "name": "Mage Flow int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/mage_flow_int8_convrot.json"
+    },
+    {
+      "name": "Mage Flow Turbo int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/mage_flow_turbo_int8_convrot.json"
+    },
+    {
+      "name": "Mage Flow Edit int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/mage_flow_edit_int8_convrot.json"
+    },
+    {
+      "name": "Mage Flow Edit Turbo int8 ConvRot",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/mage_flow_edit_turbo_int8_convrot.json"
+    }
+  ],
+  "SEEDVR2": [
+    {
+      "name": "SEEDVR2 3B",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/seedvr2_3b_int8_convrot.json"
+    },
+    {
+      "name": "SEEDVR2 7B",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/seedvr2_7b_int8_convrot.json"
+    },
+    {
+      "name": "SEEDVR2 7B Sharp",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/seedvr2_7b_sharp_int8_convrot.json"
+    }
+  ],
+  "Minimax H3": [
+    {
+      "name": "Minimax H3 FL2VA",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/minimax_h3_fl2va_int8_convrot.json"
+    },
+    {
+      "name": "Minimax H3 FL2VA Prune",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/minimax_h3_fl2va_pruned_int8_convrot.json"
+    },
+    {
+      "name": "Minimax H3 REF2VA",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/minimax_h3_ref2va_int8_convrot.json"
+    },
+    {
+      "name": "Minimax H3 REF2VA Prune",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/minimax_h3_ref2va_pruned_int8_convrot.json"
+    },
+    {
+      "name": "FastH3 FL2VA",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/fasth3_int8_convrot.json"
+    },
+    {
+      "name": "FastH3 Omni",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/fasth3_omni_int8_convrot.json"
+    },
+    {
+      "name": "P-H3-Image",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/p_h3_image_int8_convrot.json"
+    },
+    {
+      "name": "Minimax H3 Image",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/minimax_h3_image_int8_convrot.json"
+    }
+  ],
+  "MOSS": [
+    {
+      "name": "MOSS Image Base",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/moss_base.json"
+    },
+    {
+      "name": "MOSS Image SFT",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/moss_sft.json"
+    }
+  ],
+  "ANIMA": [
+    {
+      "name": "ANIMA Base v1.0",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/anima.json"
+    },
+    {
+      "name": "ANIMA Aesthetic v1.1",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/anima_aesthetic.json"
+    },
+    {
+      "name": "Anima Turbo v1.1",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/anima_turbo.json"
+    }
+  ],
+  "Ming Design": [
+    {
+      "name": "Ming Image 0.1 Design",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ming_image_design_int8_convrot.json"
+    },
+    {
+      "name": "Ming Image 0.2 Design",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ming_image_design_0_2_int8_convrot.json"
+    },
+    {
+      "name": "Ming Image 0.1 Design Layer",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ming_image_design_layer_int8_convrot.json"
+    }
+  ],
+  "Others": [
+    {
+      "name": "Chroma-1 HD",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/chroma.json"
+    },
+    {
+      "name": "Omnigen 2",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/omnigen_2.json"
+    },
+    {
+      "name": "Capybara 0.1",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/capybara_0_1.json"
+    },
+    {
+      "name": "HUMO",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/humo.json"
+    },
+    {
+      "name": "FireRed Image Edit 1.1",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/main/resource_list/firered_image_edit_1_1.json"
+    },
+    {
+      "name": "Ovis Image",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/ovis_image.json"
+    },
+    {
+      "name": "Microsoft TRELLIS.2",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/trellis_2.json"
+    },
+    {
+      "name": "Tencent Pixal3D",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/pixal_3d.json"
+    },
+    {
+      "name": "Tencent Pixal3D Multi View",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/pixal_3d_multiview.json"
+    },
+    {
+      "name": "SenseNova U1.5 8B MoT",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/sensenova.json"
+    },
+    {
+      "name": "SenseNova U1.6 8B MoT",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/sensenova_1_6.json"
+    },
+    {
+      "name": "Marigold V2",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/marigold_v2_0.json"
+    },
+    {
+      "name": "Fibo 2 Dev",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/fibo_2_dev.json"
+    },
+    {
+      "name": "Fibo 2 Edit Turbo",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/fibo_2_edit_turbo.json"
+    },
+    {
+      "name": "PAN2",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/pan2.json"
+    },
+    {
+      "name": "RelayVSR",
+      "url": "https://raw.githubusercontent.com/vjumpkung/vjump-runpod-notebooks-and-script/refs/heads/main/resource_list/relayvsr.json"
+    }
+  ]
+}

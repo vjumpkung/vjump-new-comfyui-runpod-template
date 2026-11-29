@@ -9,11 +9,22 @@ publish.workspace = true
 application.workspace = true
 domain.workspace = true
 file-rotate.workspace = true
-reqwest = { workspace = true, features = ["json"] }
+fs2.workspace = true
+futures-util.workspace = true
+getrandom.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["server", "http1"] }
+hyper-util = { workspace = true, features = ["tokio"] }
+percent-encoding.workspace = true
+reqwest = { workspace = true, features = ["json", "rustls", "stream"] }
 serde.workspace = true
 serde_json.workspace = true
+serde_yaml.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt", "sync", "time"] }
+time = { workspace = true, features = ["parsing"] }
+tokio = { workspace = true, features = ["fs", "io-util", "macros", "net", "process", "rt", "sync", "time"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
@@ -24,5 +35,4 @@ libc.workspace = true
 libloading.workspace = true
 
 [dev-dependencies]
-tempfile.workspace = true
 tokio = { workspace = true, features = ["fs", "macros", "rt", "test-util"] }

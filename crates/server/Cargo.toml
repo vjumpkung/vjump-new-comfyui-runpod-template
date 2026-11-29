@@ -12,7 +12,7 @@ path = "src/main.rs"
 [dependencies]
 application.workspace = true
 axum = { workspace = true, features = ["ws"] }
-base64 = "=0.22.1"
+base64 = "=0.23.1"
 clap = { workspace = true, features = ["derive", "string"] }
 contracts.workspace = true
 domain.workspace = true

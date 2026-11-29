@@ -231,5 +231,6 @@ COPY docker/nginx_comfyui_conf.conf /etc/nginx/sites-enabled/nginx_comfyui_conf.
 COPY --chmod=755 docker/start.sh docker/gpu_info.sh docker/start_process.sh docker/stop_process.sh /notebooks/
 COPY docker/scripts/gdown_driver.py /opt/vjump-manager/scripts/
 COPY docker/test/smoke.sh docker/test/fake_comfy.py docker/test/download_fixture.py /opt/smoke/
+COPY docker/test/e2e_fixture.py /opt/smoke/
 
 CMD ["/bin/bash", "/opt/smoke/smoke.sh"]

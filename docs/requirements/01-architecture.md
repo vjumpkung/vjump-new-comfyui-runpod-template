@@ -35,6 +35,8 @@ Each context is a module inside each layer crate, and exposes a small facade. A 
 Cargo.toml                 workspace: crates/*, xtask   (resolver 3, edition 2024)
 rust-toolchain.toml        pinned stable 1.100.0 (checked in PH1: 1.100.1 has no rust:*-bookworm image yet)
 .cargo/config.toml         ts-rs export dir (web/src/shared/api/contracts) and TS_RS_LARGE_INT=number
+deny.toml                  cargo-deny policy: advisories, licenses, sources (FR-CI-9, D-53)
+.github/                   workflows/{ci,docker}.yml, dependabot.yml (github-actions, cargo, npm /web; FR-CI-9)
 crates/
   domain/                  entities, value objects, transitions     deps: thiserror
   application/             use cases, port traits, orchestration     deps: domain, thiserror, async-trait, futures-core
@@ -56,10 +58,12 @@ web/                       Vite + React + TS app (pnpm package, not a cargo crat
   src/shared/lib/          formatters, browser env (matchMedia, visibility, clipboard, open URL, download)
   src/shared/i18n/         translations.json + t()
   e2e/                     Playwright specs
-xtask/                     cargo xtask: check | arch | build-web | dist (dist = build-web + release vjump-manager,
-                           staged in dist/opt/vjump-manager/{bin,web})
+xtask/                     cargo xtask: check | arch | build-web | dist | release-notes (dist = build-web + release
+                           vjump-manager, staged in dist/opt/vjump-manager/{bin,web}; release-notes prints the
+                           draft release notes from RELEASE_* env, FR-CI-10, D-52)
 docker/                    start.sh, gpu_info.sh, start_process.sh, stop_process.sh, nginx conf,
-                           config.ini, extra_model_paths.yaml, scripts/gdown_driver.py, wheels/
+                           config.ini, extra_model_paths.yaml, scripts/gdown_driver.py, wheels/,
+                           clone_at_ref.sh (build time only, never in a layer; FR-IMG-8, D-51)
 resources/                 comfy_model_packs.json (bundled fallback snapshot)
 Dockerfile                 repo root (FR-IMG)
 ```

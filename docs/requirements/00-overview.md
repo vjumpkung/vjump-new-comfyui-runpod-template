@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Project | `vjumpkung-comfyui-runpod-template` |
-| Status | Requirements v1.1 (2026-11-29). Implementation starts at PH1 (`08-phases.md`); PH0 was dropped (D-34). |
+| Status | Requirements v1.1 (2026-11-29). The current phase and each phase's status live in `08-phases.md` §1. PH0 was dropped (D-34). |
 | Language | Rust (server), TypeScript (browser UI). Bash and small Python helpers inside the image. |
 | Targets | Docker image, `linux/amd64`, NVIDIA GPUs, **CUDA 13 only**. Runs on RunPod and VastAI. |
 

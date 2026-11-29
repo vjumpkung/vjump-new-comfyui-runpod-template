@@ -1,0 +1,13 @@
+# pnpm settings for the web package. `web/` is the pnpm root; it holds one package.
+# Dependency build scripts: none of the locked packages runs an install script today.
+# The two packages that historically did are denied explicitly, so a future bump that
+# adds a script is reviewed instead of run (`strictDepBuilds` fails the install on any
+# new unreviewed script).
+allowBuilds:
+  '@tailwindcss/oxide': false
+  unrs-resolver: false
+strictDepBuilds: true
+# Refuse versions published less than a day ago (minutes). Never disable.
+minimumReleaseAge: 1440
+# Exact versions only (FR-FE-PLAT-1).
+savePrefix: ''

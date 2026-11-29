@@ -1,0 +1,40 @@
+[workspace]
+members = ["crates/*", "xtask"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[workspace.dependencies]
+# Workspace crates
+application = { path = "crates/application" }
+contracts = { path = "crates/contracts" }
+domain = { path = "crates/domain" }
+infrastructure = { path = "crates/infrastructure" }
+
+# Serialization and TypeScript contract generation
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+ts-rs = { version = "=12.0.1", features = ["serde-json-impl"] }
+
+# HTTP server and client
+axum = "=0.8.9"
+tokio = "=1.54.1"
+tower = "=0.5.3"
+tower-http = "=0.7.1"
+http-body-util = "=0.1.5"
+reqwest = { version = "=0.13.5", default-features = false }
+percent-encoding = "=2.3.2"
+
+# Errors, logging and CLI
+thiserror = "=2.0.21"
+tracing = "=0.1.44"
+tracing-subscriber = "=0.3.23"
+file-rotate = "=0.9.0"
+clap = "=4.6.10"
+
+# Tests
+tempfile = "=3.27.0"

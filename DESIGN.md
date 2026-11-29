@@ -564,6 +564,7 @@ Compact, outlined and quiet, with colour arriving only on interaction.
 ### Navigation
 
 - **Header:** Sticky, translucent and blurred, with a bottom Hairline. A landscape logo sits left, with links and actions right.
+- **ComfyUI shortcut:** A 40px outlined circle beside the runtime status. It opens a new tab when the service is ready and a URL is available. Below 384px the top row reduces its side padding to 16px to fit the actions.
 - **Desktop Links:** Nav style in Soft Pencil, turning foreground on hover. The active link goes semibold with a yellow marker. A short vertical hairline separates links from actions.
 - **Compact navigation:** Below 1024px, a second header row spreads the links as pills. The row scrolls horizontally when needed. The active tab fills Highlighter Yellow with ink text, and the others wash on hover.
 - **Search Trigger:** A pill in the header with an icon, a label and a keyboard hint, collapsing to an icon-only 40px circle on small screens.

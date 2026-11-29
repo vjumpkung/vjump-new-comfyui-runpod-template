@@ -113,7 +113,7 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
 
 ### PH6 — Hardening, acceptance, release
 
-**Scope:** NFR-SEC-9/10, NFR-COMPAT-1/3, FR-FE-A11Y-2, FR-IMG-8/9, FR-CI-9/10, FR-FE-SHELL-7, README user guide (RunPod and VastAI template setup, env table, ports, security notes, accessibility statement), and the browser audit fixes recorded in D-54.
+**Scope:** NFR-SEC-9/10, NFR-COMPAT-1/3, FR-FE-A11Y-2, FR-IMG-8/9, FR-CI-9/10, FR-FE-SHELL-7, README user guide (RunPod and VastAI template setup, env table, ports, security notes, accessibility statement), the browser audit fixes recorded in D-54, and the owner acceptance fixes recorded in D-56.
 **Exit criteria:**
 1. The full browser matrix (`03-frontend.md` §1) passes against the release candidate image.
 2. Security review findings are closed.
@@ -131,6 +131,8 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
 - **Criteria 3 and 4** are user actions (checklist below).
 
 **Release follow-up (2026-11-30).** The owner reported testing `edge` and selected `v1.0.1` for the UI fixes (D-55). Chrome DevTools recorded CLS under 0.01 on Models at 390 and 1440 px and Overview at 390 px. The dark runtime badge and hovered trigger measured 7.15:1 and 7.60:1. The header fit at 768 px in English and 1024 px in Thai. Scroll to top passed keyboard and reduced-motion checks (D-54).
+
+**Acceptance fixes (D-56).** Linux fixtures reproduced the stop warning and verified a successful custom-node restart through the next HTTP readiness check. Chromium and Firefox with local fixtures verified the RunPod and VastAI shortcut states, header layout in English and Thai, download queue scrolling and stable columns, and log modal focus restoration.
 
 **User-run acceptance checklist (exit criterion 3).** The user pays for and starts the pods. The agent does not.
 

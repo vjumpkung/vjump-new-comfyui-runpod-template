@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use super::{QueueError, storage::sync_directory};
 
 const FREE_SPACE_RESERVE: u64 = 1 << 30;
-const STAGING: &str = ".vjm-staging";
+pub(crate) const STAGING: &str = ".vjm-staging";
 
 #[derive(Clone)]
 pub(super) struct Target {

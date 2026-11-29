@@ -12,6 +12,7 @@ pub mod credentials;
 pub mod custom_nodes;
 pub mod download_engines;
 pub mod download_queue;
+pub mod files;
 pub mod fs;
 pub mod logging;
 pub mod manager_lock;

@@ -81,6 +81,15 @@ struct Target {
 }
 
 impl CategoryMap {
+    /// Resolves the existing target configuration without making directories.
+    pub async fn location(&self, category: &Category) -> Result<PathBuf, CategoryMapError> {
+        let inner = Arc::clone(&self.inner);
+        let name = category.as_str().to_owned();
+        tokio::task::spawn_blocking(move || inner.resolve(&inner.yaml(), &name))
+            .await
+            .map_err(|_| CategoryMapError::Io)?
+    }
+
     pub fn new(comfy_path: &Path, resource_path: &Path) -> Self {
         Self {
             inner: Arc::new(Inner {

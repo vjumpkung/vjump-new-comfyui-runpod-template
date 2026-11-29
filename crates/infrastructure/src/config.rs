@@ -37,6 +37,8 @@ pub const HF_TOKEN: &str = "HF_TOKEN";
 pub const HUGGINGFACE_TOKEN: &str = "HUGGINGFACE_TOKEN";
 /// Optional access token of the manager UI.
 pub const MANAGER_AUTH_TOKEN: &str = "MANAGER_AUTH_TOKEN";
+/// Directory containing ComfyUI outputs.
+pub const OUTPUT_PATH: &str = "OUTPUT_PATH";
 
 const KNOWN_KEYS: &[&str] = &[
     HOST,
@@ -50,6 +52,7 @@ const KNOWN_KEYS: &[&str] = &[
     HF_TOKEN,
     HUGGINGFACE_TOKEN,
     MANAGER_AUTH_TOKEN,
+    OUTPUT_PATH,
 ];
 
 const DEFAULT_HOST: &str = "0.0.0.0";
@@ -112,6 +115,8 @@ pub struct Config {
     pub huggingface_token: Option<Secret>,
     /// `MANAGER_AUTH_TOKEN`.
     pub manager_auth_token: Option<Secret>,
+    /// Output gallery and ZIP export root (`OUTPUT_PATH`).
+    pub output_path: PathBuf,
     /// ComfyUI process and readiness settings.
     pub runtime: RuntimeConfig,
     /// Service links and tunnel settings.
@@ -150,6 +155,7 @@ impl Config {
         let hf_token = reader.secret(HF_TOKEN);
         let huggingface_token = reader.secret(HUGGINGFACE_TOKEN);
         let manager_auth_token = reader.secret(MANAGER_AUTH_TOKEN);
+        let output_path = reader.text(OUTPUT_PATH, "/notebooks/my-runpod-volume/output_images/");
         let runtime = RuntimeConfig::read(&mut reader);
         let services = ServicesConfig::read(&mut reader, port, runtime.port);
         let downloads = DownloadsConfig::read(&mut reader);
@@ -184,6 +190,7 @@ impl Config {
             hf_token,
             huggingface_token,
             manager_auth_token,
+            output_path: output_path.into(),
             runtime,
             services,
             downloads,

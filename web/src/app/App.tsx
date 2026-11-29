@@ -26,6 +26,7 @@ import { Toaster } from '@/shared/ui/sonner'
 
 import { useConnection, type ManagerState } from './manager-state'
 import { ModelsPage } from './models-page'
+import { NodesPage } from './nodes-page'
 import { Header, type Page } from './shell/header'
 import { LoadState } from './shell/load-state'
 
@@ -200,7 +201,8 @@ export function App({ manager }: { manager: ManagerState }) {
             free={volume?.free}
           />
         )}
-        {(page === 'nodes' || page === 'outputs') && <Empty>{t('app.placeholder')}</Empty>}
+        {page === 'nodes' && <NodesPage manager={manager} pollInterval={pollInterval} />}
+        {page === 'outputs' && <Empty>{t('app.placeholder')}</Empty>}
       </main>
       <ConflictDialog
         choices={conflict?.choices}

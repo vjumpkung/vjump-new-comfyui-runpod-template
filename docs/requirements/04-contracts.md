@@ -37,7 +37,7 @@ Every wire type is defined once in `crates/contracts`, and every shape has a JSO
 | DELETE `/downloads/{id}` | — | `204` (terminal jobs only) | PH3 |
 | GET `/downloads/export?ids=` | — | resource list JSON (§6.2), attachment | PH3 |
 | GET `/nodes/jobs` · GET `/nodes/jobs/{id}` | — | `[NodeJobSummary]` · `NodeJob` | PH4 |
-| POST `/nodes/jobs` | `{urls:[...]}` | `202 NodeJob` · `409 busy` | PH4 |
+| POST `/nodes/jobs` | `{urls:[...]}` | `202 NodeJob` · `409 busy` (a node job is queued or running) · `422 invalid` (`details.fields:[{field:"urls[i]", message}]`) | PH4 |
 | GET `/nodes` · POST `/nodes/{name}/enable` · `/disable` · `/update` · DELETE `/nodes/{name}` | — | `[InstalledNode]` / `200 InstalledNode` / `204` | PH5 (P1) |
 | GET `/outputs/zip` | — | `application/zip` stream | PH5 |
 | GET `/outputs?path=&page=` · GET `/outputs/file?path=` · GET `/outputs/thumb?path=` · DELETE `/outputs?path=` | — | listing / file (Range) / image / `204` | PH5 (P1) |
@@ -162,7 +162,7 @@ Built from `/notebooks/ComfyUI/extra_model_paths.yaml`, section `runpod_worker_c
 | File | Content | Limits |
 |---|---|---|
 | `downloads.json` | `{version:1, jobs:[DownloadJob + engine-private resume data (aria2 gid, staging path, expected sha)]}` | 500 jobs |
-| `node_jobs.json` | `{version:1, jobs:[NodeJob]}` | 20 jobs, 200 log lines per item |
+| `node_jobs.json` | `{version:1, jobs:[NodeJob + private per-item created_dir]}`, oldest first | 20 jobs, 200 log lines per item |
 | `catalog/model_packs.json` + `catalog/meta.json` | last-good index, `{url, etag, fetched_at_ms}` | 1 MiB |
 | `catalog/lists/<sha16>.json` | resource-list cache | 10 min TTL |
 | `thumbs/` (P1) | output thumbnails | LRU, 500 MiB |

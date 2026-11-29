@@ -619,6 +619,17 @@ async fn the_limit_covers_streamed_api_bodies_and_preserves_legacy_errors() {
         assert_eq!(reply.status, StatusCode::METHOD_NOT_ALLOWED);
         assert_eq!(reply.json(), json!({ "detail": "Method Not Allowed" }));
         assert!(reply.header("allow").contains("GET"));
+
+        for uri in ["/api/install_custom_node", "/api/install_custom_node/job"] {
+            let reply = send(&router, stream(uri, 1024 * 1024 + 1)).await;
+            assert_eq!(reply.status, StatusCode::PAYLOAD_TOO_LARGE);
+            let body = reply.json();
+            assert_eq!(
+                body,
+                json!({ "detail": "Request body is larger than 1 MiB." })
+            );
+            assert!(body.get("error").is_none());
+        }
     }
 }
 

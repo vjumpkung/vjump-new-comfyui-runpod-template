@@ -144,6 +144,16 @@ impl ComfyRuntime {
         self.try_maintenance()?.restart().await
     }
 
+    /// Wait for the shared maintenance gate. Start, stop and restart answer `Busy` until the
+    /// returned permit is dropped.
+    pub async fn maintenance(&self) -> MaintenancePermit {
+        let guard = Arc::clone(&self.0.gate).lock_owned().await;
+        MaintenancePermit {
+            inner: Arc::clone(&self.0),
+            guard,
+        }
+    }
+
     /// Try to reserve the shared maintenance gate before reading process state.
     pub fn try_maintenance(&self) -> Result<MaintenancePermit, ActionError> {
         let guard = Arc::clone(&self.0.gate)

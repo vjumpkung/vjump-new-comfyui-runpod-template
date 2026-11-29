@@ -20,6 +20,7 @@ import {
 import { connectWs } from '@/shared/api/ws'
 
 import { createDownloadState } from './download-state'
+import { createNodeState } from './node-state'
 
 export const useConnection = create<{
   status: 'connecting' | 'connected' | 'reconnecting'
@@ -42,6 +43,7 @@ export function applyTunnel(links: ServiceLink[], update: TunnelUpdate): Service
 
 export function createManagerState(client: QueryClient) {
   const modelState = createDownloadState(client)
+  const nodeState = createNodeState(client)
   let runtimeEvent: RuntimeStatus | undefined
   let systemEvent: SystemUpdated | undefined
   let tunnelEvents: Map<number, TunnelUpdate> | undefined
@@ -201,6 +203,11 @@ export function createManagerState(client: QueryClient) {
       case 'download.removed':
         modelState.onDownloadFrame(frame)
         break
+      case 'node.job':
+      case 'node.item':
+      case 'node.log':
+        nodeState.onNodeFrame(frame)
+        break
       case 'token.required': {
         const { provider, reason, job_id: id } = frame.data
         useTokenPrompts.getState().enqueue(
@@ -219,6 +226,7 @@ export function createManagerState(client: QueryClient) {
 
   return {
     ...modelState,
+    ...nodeState,
     runtime,
     system,
     links,

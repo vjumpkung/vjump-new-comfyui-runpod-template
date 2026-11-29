@@ -38,6 +38,7 @@ function mockServer(runtimeState = runtime) {
     if (url.pathname === '/api/v1/system') return Promise.resolve(Response.json(system))
     if (url.pathname === '/api/v1/links') return Promise.resolve(Response.json(services))
     if (url.pathname === '/api/v1/runtime') return Promise.resolve(Response.json(runtimeState))
+    if (url.pathname === '/api/v1/nodes/jobs') return Promise.resolve(Response.json([]))
     if (url.pathname === '/api/v1/logs')
       return Promise.resolve(Response.json({ lines: [], first_seq: 1, next_seq: 1 }))
     if (init?.method === 'POST')
@@ -78,7 +79,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('PH2 shell', () => {
-  it('mounts with all six pages and labels the placeholders', async () => {
+  it('mounts with all six pages and labels the Outputs placeholder', async () => {
     const onMounted = vi.fn()
     window.addEventListener('app:mounted', onMounted, { once: true })
     renderApp()
@@ -88,11 +89,13 @@ describe('PH2 shell', () => {
     await screen.findByText('No GPU reported.')
     navigate('Models')
     expect(screen.getByRole('heading', { name: 'Packs' })).toBeTruthy()
-    for (const page of ['Custom nodes', 'Outputs']) {
-      navigate(page)
-      expect(screen.getByRole('heading', { name: page })).toBeTruthy()
-      expect(screen.getByText('This page is a placeholder.')).toBeTruthy()
-    }
+    navigate('Custom nodes')
+    expect(screen.getByRole('heading', { name: 'Custom nodes' })).toBeTruthy()
+    expect(await screen.findByText('No custom node installs yet.')).toBeTruthy()
+    expect(screen.queryByText('This page is a placeholder.')).toBeNull()
+    navigate('Outputs')
+    expect(screen.getByRole('heading', { name: 'Outputs' })).toBeTruthy()
+    expect(screen.getByText('This page is a placeholder.')).toBeTruthy()
   })
 
   it('renders system data, the VastAI warning, and safe native links', async () => {

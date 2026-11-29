@@ -43,6 +43,10 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
+      # The FR-CI-5 replay runs the report code of custom_script.sh, which imports rich.
+      - name: Install python3-rich
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-rich
+
       - name: Full workspace check
         run: cargo xtask check
 

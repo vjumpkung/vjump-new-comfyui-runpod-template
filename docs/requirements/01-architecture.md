@@ -108,8 +108,10 @@ Inside `web/`, ESLint (`@boundaries/eslint-plugin`) enforces: `app → features,
 
 - Tokio multi-thread runtime in the server. Blocking work (hashing, zip, directory scans) runs in `spawn_blocking`.
 - Subprocesses are built through one `CommandSpec` builder with an allow-listed environment. Secrets are passed only through the child's environment, never in argv. Each child gets its own process group so the whole tree can be killed.
+  - Custom-node tools (`git`, `python install.py`, `uv`) use the allow-list `CommandSpec`. Names containing `TOKEN`, `SECRET`, `PASSWORD` or `KEY` and every `RUNPOD_*` name are never passed. `git` also gets `GIT_TERMINAL_PROMPT=0` and a 60 s low-speed abort. The PH3 download engines still remove known token variables from the inherited environment (D-46).
+  - A node job removes a `custom_nodes/<repo>` folder only when it created that folder itself (`created_dir`), the folder is a direct child of `custom_nodes`, and it is a real directory, not a symlink (D-48).
 - **Persistence.** JSON documents behind repository ports, in `STATE_DIR`. Writes are atomic: temp file in the same directory, `fsync`, then `rename`. Each document has a top-level `"version"` for migrations. There is no SQLite: the state is small (D-3), and file locking on network volumes is a risk.
-- State written by a newer manager version is never downgraded. An unknown future version is moved aside to `*.bak-<ts>` and the manager starts empty, with a warning.
+- State written by a newer manager version is never downgraded. An unknown future version is moved aside to `*.bak-<ts>` and the manager starts empty, with a warning. An unreadable `node_jobs.json` is moved aside the same way (D-48).
 
 ## 8. Enforcement
 

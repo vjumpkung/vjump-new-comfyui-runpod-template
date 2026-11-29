@@ -9,6 +9,7 @@ mod layers;
 pub(crate) mod legacy;
 mod logs;
 pub(crate) mod model_catalog;
+pub(crate) mod nodes;
 pub(crate) mod runtime;
 pub(crate) mod settings;
 mod static_files;

@@ -5,6 +5,9 @@ import type { DownloadProgress } from "./DownloadProgress";
 import type { DownloadRemoved } from "./DownloadRemoved";
 import type { Hello } from "./Hello";
 import type { LogLines } from "./LogLines";
+import type { NodeItemEvent } from "./NodeItemEvent";
+import type { NodeJobEvent } from "./NodeJobEvent";
+import type { NodeLogEvent } from "./NodeLogEvent";
 import type { Resync } from "./Resync";
 import type { RuntimeStatus } from "./RuntimeStatus";
 import type { SystemUpdated } from "./SystemUpdated";
@@ -18,4 +21,4 @@ export type WsFrame = {
 /**
  * Monotonic cursor within the session.
  */
-seq: number, } & ({ "type": "hello", "data": Hello } | { "type": "resync", "data": Resync } | { "type": "runtime.status", "data": RuntimeStatus } | { "type": "log.lines", "data": LogLines } | { "type": "system.updated", "data": SystemUpdated } | { "type": "tunnel.updated", "data": TunnelUpdate } | { "type": "catalog.updated", "data": CatalogUpdated } | { "type": "download.updated", "data": DownloadJob } | { "type": "download.progress", "data": DownloadProgress } | { "type": "download.removed", "data": DownloadRemoved } | { "type": "token.required", "data": TokenRequired });
+seq: number, } & ({ "type": "hello", "data": Hello } | { "type": "resync", "data": Resync } | { "type": "runtime.status", "data": RuntimeStatus } | { "type": "log.lines", "data": LogLines } | { "type": "system.updated", "data": SystemUpdated } | { "type": "tunnel.updated", "data": TunnelUpdate } | { "type": "catalog.updated", "data": CatalogUpdated } | { "type": "download.updated", "data": DownloadJob } | { "type": "download.progress", "data": DownloadProgress } | { "type": "download.removed", "data": DownloadRemoved } | { "type": "token.required", "data": TokenRequired } | { "type": "node.job", "data": NodeJobEvent } | { "type": "node.item", "data": NodeItemEvent } | { "type": "node.log", "data": NodeLogEvent });

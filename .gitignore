@@ -1,17 +1,16 @@
 # Rust
 /target/
-/web/target/
 /xtask/target/
-/spikes/**/target/
 
 # Build output
 /dist/
 /web/dist/
 
-# E2E (Node)
+# Web (Node)
 node_modules/
-/e2e/test-results/
-/e2e/playwright-report/
+/web/test-results/
+/web/playwright-report/
+/web/coverage/
 
 # Secrets and local settings
 .env

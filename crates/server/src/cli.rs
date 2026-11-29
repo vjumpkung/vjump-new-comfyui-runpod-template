@@ -5,7 +5,7 @@ use clap::{Parser, Subcommand};
 
 use crate::{build_info, client::Call};
 
-/// `vjump-manager --version`: `0.1.0 (<commit>)`, printed after the program name by clap.
+/// `vjump-manager --version`: `1.0.0 (<commit>)`, printed after the program name by clap.
 fn version() -> String {
     let build = build_info();
     format!("{} ({})", build.version, build.commit)

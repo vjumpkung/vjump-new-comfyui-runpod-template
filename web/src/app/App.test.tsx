@@ -11,6 +11,9 @@ import { installMatchMedia } from '@/shared/testing/match-media'
 import { App } from './App'
 import { createManagerState, useConnection } from './manager-state'
 
+// Terminal rendering and measurement require a real browser.
+vi.mock('@/features/runtime/log-terminal', () => ({ LogTerminal: () => null }))
+
 const root = document.documentElement
 const runtime = { state: 'running', since_ms: 1 }
 const system = {
@@ -235,7 +238,7 @@ describe('manager shell', () => {
     await screen.findByText('Waiting for log lines.')
     act(() =>
       useLogStore.getState().append([
-        { seq: 1, ts_ms: 1, text: 'First ERROR', replace_last: false },
+        { seq: 1, ts_ms: 1, text: 'First ER\x1b[31mROR\x1b[0m', replace_last: false },
         { seq: 2, ts_ms: 2, text: 'Other line', replace_last: false },
         { seq: 3, ts_ms: 3, text: 'Next error', replace_last: false },
       ]),

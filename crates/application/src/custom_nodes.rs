@@ -298,13 +298,45 @@ impl<'a> RunNodeJob<'a> {
         step.finish(job);
         cloned.map_err(|error| error.message)?;
 
+        let step = StepLog::new(self.store, job, index);
+        let sink = step.sink();
+        let result = InstallNodeDependencies::new(self.workspace)
+            .execute(repo, &sink)
+            .await;
+        step.finish(job);
+        result
+    }
+
+    /// Logs a line written by this use case itself.
+    fn emit(&self, job: &mut NodeInstallJob, index: u32, line: impl Into<String>) {
+        let line = line.into();
+        self.store.log(job.id(), index, &line);
+        valid(job.push_log(index, line));
+    }
+}
+
+/// Installs a node's dependencies from its repository folder (FR-BE-NODE-4/9).
+pub struct InstallNodeDependencies<'a> {
+    workspace: &'a dyn NodeWorkspace,
+}
+
+impl<'a> InstallNodeDependencies<'a> {
+    /// Wires the tool adapter for the repository.
+    pub fn new(workspace: &'a dyn NodeWorkspace) -> Self {
+        Self { workspace }
+    }
+
+    /// Runs install.py and requirements.txt in order, preserving protected packages.
+    /// Returns the dependency method and any individual requirement lines that failed.
+    pub async fn execute(
+        &self,
+        repo: &str,
+        log: LogSink<'_>,
+    ) -> Result<(DependencyMethod, Vec<String>), String> {
         let mut method = DependencyMethod::NoDependencies;
         if self.workspace.has_root_file(repo, "install.py").await {
-            self.emit(job, index, "Running install.py");
-            let step = StepLog::new(self.store, job, index);
-            let sink = step.sink();
-            let ran = self.workspace.run_install_py(repo, &sink).await;
-            step.finish(job);
+            log("Running install.py".to_owned());
+            let ran = self.workspace.run_install_py(repo, log).await;
             ran.map_err(|error| error.message)?;
             method = DependencyMethod::InstallPy;
         }
@@ -312,16 +344,15 @@ impl<'a> RunNodeJob<'a> {
         if !self.workspace.has_root_file(repo, "requirements.txt").await {
             return Ok((method, Vec::new()));
         }
-        let failed_lines = self.install_requirements(job, index, repo).await?;
+        let failed_lines = self.install_requirements(repo, log).await?;
         Ok((DependencyMethod::RequirementsTxt, failed_lines))
     }
 
     /// Installs `requirements.txt` line by line. Returns the lines that failed.
     async fn install_requirements(
         &self,
-        job: &mut NodeInstallJob,
-        index: u32,
         repo: &str,
+        log: LogSink<'_>,
     ) -> Result<Vec<String>, String> {
         let resolved = self
             .workspace
@@ -341,13 +372,11 @@ impl<'a> RunNodeJob<'a> {
             .count();
         let options = shared_options(&resolved.entries);
 
-        self.emit(
-            job,
-            index,
-            format!("Found requirements.txt at requirements.txt ({total} requirement(s))"),
-        );
+        log(format!(
+            "Found requirements.txt at requirements.txt ({total} requirement(s))"
+        ));
         for warning in &resolved.warnings {
-            self.emit(job, index, warning.clone());
+            log(warning.clone());
         }
         if !options.is_empty() {
             let joined = options
@@ -356,30 +385,20 @@ impl<'a> RunNodeJob<'a> {
                 .cloned()
                 .collect::<Vec<_>>()
                 .join(" ");
-            self.emit(
-                job,
-                index,
-                format!("Requirements options applied to every install: {joined}"),
-            );
+            log(format!(
+                "Requirements options applied to every install: {joined}"
+            ));
         }
-        self.emit(
-            job,
-            index,
-            format!(
-                "Protected packages (never installed or changed): {}",
-                ProtectedPackages::NAMES.join(", ")
-            ),
-        );
+        log(format!(
+            "Protected packages (never installed or changed): {}",
+            ProtectedPackages::NAMES.join(", ")
+        ));
 
         let mut versions: Option<Vec<(String, String)>> = None;
         if installable == 0 {
-            self.emit(job, index, "Nothing to install from requirements.txt.");
+            log("Nothing to install from requirements.txt.".to_owned());
         } else {
-            self.emit(
-                job,
-                index,
-                "Reading installed versions: uv pip list --format json",
-            );
+            log("Reading installed versions: uv pip list --format json".to_owned());
             let mut found = self
                 .workspace
                 .installed_versions(repo, &ProtectedPackages::NAMES)
@@ -400,7 +419,7 @@ impl<'a> RunNodeJob<'a> {
                     .collect::<Vec<_>>()
                     .join(", ")
             };
-            self.emit(job, index, format!("Pinned protected versions: {pinned}"));
+            log(format!("Pinned protected versions: {pinned}"));
             versions = Some(found);
         }
         let pins = versions.clone().unwrap_or_default();
@@ -423,11 +442,11 @@ impl<'a> RunNodeJob<'a> {
                         None => "protected, not installed".to_owned(),
                     },
                 };
-                self.emit(job, index, format!("{prefix} SKIPPED {line} ({reason})"));
+                log(format!("{prefix} SKIPPED {line} ({reason})"));
                 continue;
             }
 
-            self.emit(job, index, format!("{prefix} Installing {line}"));
+            log(format!("{prefix} Installing {line}"));
             let install = InstallLine {
                 cwd: (*cwd).to_owned(),
                 pins: pins.clone(),
@@ -435,45 +454,30 @@ impl<'a> RunNodeJob<'a> {
                 globals: globals.clone(),
                 args: entry.install_args().unwrap_or_default(),
             };
-            let step = StepLog::new(self.store, job, index);
-            let sink = step.sink();
-            let result = self.workspace.install_line(repo, install, &sink).await;
-            step.finish(job);
+            let result = self.workspace.install_line(repo, install, log).await;
             match result {
                 Ok(done) => {
                     installed += 1;
                     elapsed_ms += done.elapsed_ms;
-                    self.emit(
-                        job,
-                        index,
-                        format!("{prefix} OK {line} ({})", seconds(done.elapsed_ms)),
-                    );
+                    log(format!("{prefix} OK {line} ({})", seconds(done.elapsed_ms)));
                 }
                 Err(error) => {
                     elapsed_ms += error.elapsed_ms;
                     let reason = error.message.lines().next().unwrap_or_default();
-                    self.emit(
-                        job,
-                        index,
-                        format!(
-                            "{prefix} FAILED {line}: {reason} ({})",
-                            seconds(error.elapsed_ms)
-                        ),
-                    );
+                    log(format!(
+                        "{prefix} FAILED {line}: {reason} ({})",
+                        seconds(error.elapsed_ms)
+                    ));
                     failed.push(line);
                 }
             }
         }
-        self.emit(
-            job,
-            index,
-            format!(
-                "Dependencies finished in {}: {installed} installed, {skipped} skipped \
+        log(format!(
+            "Dependencies finished in {}: {installed} installed, {skipped} skipped \
                  (protected), {} failed",
-                seconds(elapsed_ms),
-                failed.len()
-            ),
-        );
+            seconds(elapsed_ms),
+            failed.len()
+        ));
 
         if installable > 0 && installed == 0 {
             return Err(format!(
@@ -483,13 +487,6 @@ impl<'a> RunNodeJob<'a> {
         }
         Ok(failed)
     }
-
-    /// Logs a line written by this use case itself.
-    fn emit(&self, job: &mut NodeInstallJob, index: u32, line: impl Into<String>) {
-        let line = line.into();
-        self.store.log(job.id(), index, &line);
-        valid(job.push_log(index, line));
-    }
 }
 
 /// Output lines of one adapter step: streamed to the store as they arrive and kept to be added
@@ -498,7 +495,7 @@ struct StepLog<'s> {
     store: &'s dyn NodeJobStore,
     job_id: String,
     index: u32,
-    lines: Mutex<Vec<String>>,
+    lines: Mutex<std::collections::VecDeque<String>>,
 }
 
 impl<'s> StepLog<'s> {
@@ -507,17 +504,18 @@ impl<'s> StepLog<'s> {
             store,
             job_id: job.id().to_owned(),
             index,
-            lines: Mutex::new(Vec::new()),
+            lines: Mutex::default(),
         }
     }
 
     fn sink(&self) -> impl Fn(String) + Send + Sync + '_ {
         |line| {
             self.store.log(&self.job_id, self.index, &line);
-            self.lines
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(line);
+            let mut lines = self.lines.lock().unwrap_or_else(PoisonError::into_inner);
+            if lines.len() == domain::custom_nodes::MAX_LOG_LINES {
+                lines.pop_front();
+            }
+            lines.push_back(line);
         }
     }
 

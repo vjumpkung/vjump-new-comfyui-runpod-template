@@ -9,6 +9,7 @@
 mod acquisition;
 mod catalog;
 mod events;
+mod files;
 mod nodes;
 mod runtime;
 mod system;
@@ -18,7 +19,9 @@ pub mod v1 {
     use serde::{Deserialize, Serialize};
     use ts_rs::TS;
 
-    pub use crate::{acquisition::*, catalog::*, events::*, nodes::*, runtime::*, system::*};
+    pub use crate::{
+        acquisition::*, catalog::*, events::*, files::*, nodes::*, runtime::*, system::*,
+    };
 
     /// Liveness status reported by `GET /api/v1/health`.
     ///

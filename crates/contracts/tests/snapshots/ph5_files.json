@@ -1,0 +1,27 @@
+{
+  "output_page": {
+    "items": [
+      {
+        "path": "subfolder/render.png",
+        "name": "render.png",
+        "size": 123456,
+        "mtime_ms": 1795910400000,
+        "kind": "image"
+      }
+    ],
+    "page": 1,
+    "total_pages": 1
+  },
+  "library": [
+    {
+      "name": "subfolder/model.safetensors",
+      "size": 5368709120,
+      "mtime_ms": 1795910400000
+    }
+  ],
+  "rename_model": {
+    "category": "loras",
+    "name": "subfolder/model.safetensors",
+    "new_name": "renamed.safetensors"
+  }
+}

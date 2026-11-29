@@ -1,23 +1,21 @@
-/** One WebSocket event frame: `{type, seq, data}` (`04-contracts.md`). */
-export interface WsFrame {
-  type: string
-  seq: number
-  data: unknown
-}
+import type { WsFrame } from './contracts/WsFrame'
 
-/** The handle returned by `connectWs`. */
-export interface WsConnection {
-  close: () => void
-}
+const FRAME_TYPES = new Set([
+  'hello',
+  'resync',
+  'runtime.status',
+  'log.lines',
+  'system.updated',
+  'tunnel.updated',
+])
 
-/** `ws://` or `wss://` URL for `/api/v1/ws`, built from the page location. */
 export function wsUrl(location: Pick<Location, 'protocol' | 'host'>): string {
   const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
   return `${scheme}//${location.host}/api/v1/ws`
 }
 
-/** Parses a raw message into a frame; `null` when it is not a well-formed frame. */
-export function parseFrame(raw: unknown): WsFrame | null {
+/** Ignore unknown v1 events while keeping their session sequence numbers. */
+export function parseFrame(raw: unknown): { seq: number; frame: WsFrame | null } | null {
   if (typeof raw !== 'string') return null
   let value: unknown
   try {
@@ -27,19 +25,76 @@ export function parseFrame(raw: unknown): WsFrame | null {
   }
   if (typeof value !== 'object' || value === null) return null
   const { type, seq, data } = value as Record<string, unknown>
-  if (typeof type !== 'string' || typeof seq !== 'number') return null
-  return { type, seq, data }
+  if (typeof type !== 'string' || typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 0)
+    return null
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return null
+  return { seq, frame: FRAME_TYPES.has(type) ? (value as WsFrame) : null }
 }
 
-/**
- * Opens the one WebSocket to the manager and passes each well-formed frame to `onFrame`.
- * Reconnect, gap detection and resync arrive with the first WS consumer (PH2).
- */
-export function connectWs(onFrame: (frame: WsFrame) => void): WsConnection {
-  const socket = new WebSocket(wsUrl(window.location))
-  socket.addEventListener('message', (event: MessageEvent<unknown>) => {
-    const frame = parseFrame(event.data)
-    if (frame) onFrame(frame)
-  })
-  return { close: () => socket.close() }
+export function reconnectDelay(attempt: number, random = Math.random()): number {
+  const base = Math.min(10_000, 300 * 2 ** attempt)
+  return Math.round(base * (0.8 + 0.4 * random))
+}
+
+interface WsHandlers {
+  onFrame: (frame: WsFrame) => void
+  onGap: () => void
+  onDisconnect: () => void
+}
+
+/** A single active socket and reconnect timer. The first hello starts each session. */
+export function connectWs({ onFrame, onGap, onDisconnect }: WsHandlers): { close: () => void } {
+  let socket: WebSocket | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let attempt = 0
+  let disposed = false
+
+  function disconnected(readyAt?: number) {
+    if (disposed) return
+    if (readyAt !== undefined && performance.now() - readyAt >= 30_000) attempt = 0
+    onDisconnect()
+    timer = setTimeout(open, reconnectDelay(attempt++))
+  }
+
+  function open() {
+    let connection: WebSocket
+    try {
+      connection = new WebSocket(wsUrl(window.location))
+    } catch {
+      disconnected()
+      return
+    }
+    socket = connection
+    let lastSeq: number | undefined
+    let readyAt: number | undefined
+    connection.addEventListener('message', (event: MessageEvent<unknown>) => {
+      if (disposed || socket !== connection) return
+      const parsed = parseFrame(event.data)
+      if (parsed === null) return
+      const { seq, frame } = parsed
+      if (lastSeq === undefined) {
+        if (frame?.type !== 'hello') return
+        readyAt = performance.now()
+      } else {
+        if (seq <= lastSeq || frame?.type === 'hello') return
+        if (seq !== lastSeq + 1) onGap()
+      }
+      lastSeq = seq
+      if (frame) onFrame(frame)
+    })
+    connection.addEventListener('close', () => {
+      if (socket !== connection) return
+      socket = undefined
+      disconnected(readyAt)
+    })
+  }
+
+  open()
+  return {
+    close() {
+      disposed = true
+      clearTimeout(timer)
+      socket?.close()
+    },
+  }
 }

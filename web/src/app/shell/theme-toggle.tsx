@@ -1,9 +1,9 @@
 import { Moon, Sun } from 'lucide-react'
 
+import { t } from '@/shared/i18n/t'
 import { useResolvedTheme, useThemeStore } from '@/shared/lib/theme'
 import { Button } from '@/shared/ui/button'
 
-/** Outlined 40 px circle that flips between the light and dark theme (DESIGN.md, Buttons). */
 export function ThemeToggle() {
   const theme = useResolvedTheme()
   const toggle = useThemeStore((state) => state.toggle)
@@ -14,14 +14,10 @@ export function ThemeToggle() {
       variant="outline"
       size="icon"
       className="hover:border-accent hover:bg-card"
-      aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+      aria-label={t(dark ? 'settings.toLight' : 'settings.toDark')}
       onClick={toggle}
     >
-      {dark ? (
-        <Sun className="size-[18px]" aria-hidden="true" />
-      ) : (
-        <Moon className="size-[18px]" aria-hidden="true" />
-      )}
+      {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
     </Button>
   )
 }

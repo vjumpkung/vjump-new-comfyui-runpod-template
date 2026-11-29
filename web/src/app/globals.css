@@ -327,3 +327,88 @@
 .theme-switching *::after {
   transition: none !important;
 }
+
+.marker {
+  background-image: linear-gradient(var(--mk), var(--mk));
+  background-repeat: no-repeat;
+  background-size: 100% 0.42em;
+  background-position: 0 88%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding-inline: 0.06em;
+}
+
+.dark .marker {
+  background-image: none;
+  text-decoration-line: underline;
+  text-decoration-color: var(--mk);
+  text-decoration-thickness: 0.14em;
+  text-underline-offset: 0.16em;
+  text-decoration-skip-ink: auto;
+}
+
+.marker-yellow {
+  --mk: var(--marker-yellow);
+}
+
+.marker-cyan {
+  --mk: var(--marker-cyan);
+}
+
+.skip-link {
+  position: fixed;
+  inset: 0.5rem auto auto 0.5rem;
+  z-index: 60;
+  border-radius: 9999px;
+  background: var(--brand-yellow);
+  color: var(--ink);
+  padding: 0.625rem 1rem;
+  transform: translateY(-150%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+#main-content {
+  scroll-margin-top: 8rem;
+}
+
+.clipboard-buffer {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vram-progress {
+  appearance: none;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--muted);
+}
+
+.vram-progress::-webkit-progress-bar {
+  background: var(--muted);
+}
+
+.vram-progress::-webkit-progress-value {
+  background: var(--pink-ink);
+}
+
+.vram-progress::-moz-progress-bar {
+  background: var(--pink-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -41,6 +41,7 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="root"><p>Loading</p></div>'
   root.classList.remove('dark')
   root.removeAttribute('data-app-mounted')
+  window.localStorage.clear()
   installMatchMedia({})
 })
 
@@ -52,7 +53,7 @@ afterEach(() => {
 })
 
 describe('boot.js', () => {
-  it('sets the first-paint dark theme from the system preference only', () => {
+  it('sets the first-paint dark theme from the system preference', () => {
     installMatchMedia({ '(prefers-color-scheme: dark)': true })
     runBoot()
     expect(root.classList.contains('dark')).toBe(true)
@@ -61,6 +62,12 @@ describe('boot.js', () => {
   it('leaves the theme light when the system prefers light', () => {
     runBoot()
     expect(root.classList.contains('dark')).toBe(false)
+  })
+
+  it('applies the saved override before the app loads', () => {
+    window.localStorage.setItem('resource-manager.theme', 'dark')
+    runBoot()
+    expect(root.classList.contains('dark')).toBe(true)
   })
 
   it('shows the bundle panel when a script fails and the server answers', async () => {

@@ -9,6 +9,10 @@ use std::{collections::HashMap, ffi::OsString, fmt, net::IpAddr, path::PathBuf};
 use thiserror::Error;
 use tracing::Level;
 
+mod runtime;
+
+pub use runtime::{RuntimeConfig, ServicesConfig};
+
 /// Public listener address.
 pub const HOST: &str = "HOST";
 /// Public listener port.
@@ -32,7 +36,7 @@ pub const HUGGINGFACE_TOKEN: &str = "HUGGINGFACE_TOKEN";
 /// Optional access token of the manager UI.
 pub const MANAGER_AUTH_TOKEN: &str = "MANAGER_AUTH_TOKEN";
 
-const KNOWN_KEYS: [&str; 11] = [
+const KNOWN_KEYS: &[&str] = &[
     HOST,
     PORT,
     MANAGER_INTERNAL_PORT,
@@ -106,6 +110,10 @@ pub struct Config {
     pub huggingface_token: Option<Secret>,
     /// `MANAGER_AUTH_TOKEN`.
     pub manager_auth_token: Option<Secret>,
+    /// ComfyUI process and readiness settings.
+    pub runtime: RuntimeConfig,
+    /// Service links and tunnel settings.
+    pub services: ServicesConfig,
 }
 
 impl Config {
@@ -138,6 +146,8 @@ impl Config {
         let hf_token = reader.secret(HF_TOKEN);
         let huggingface_token = reader.secret(HUGGINGFACE_TOKEN);
         let manager_auth_token = reader.secret(MANAGER_AUTH_TOKEN);
+        let runtime = RuntimeConfig::read(&mut reader);
+        let services = ServicesConfig::read(&mut reader, port, runtime.port);
         if port == internal
             && !reader.has_problem(PORT)
             && !reader.has_problem(MANAGER_INTERNAL_PORT)
@@ -145,6 +155,15 @@ impl Config {
             reader.problem(
                 MANAGER_INTERNAL_PORT,
                 format!("must differ from {PORT} ({port})"),
+            );
+        }
+        if !reader.has_problem("COMFY_PORT")
+            && ((runtime.port == port && !reader.has_problem(PORT))
+                || (runtime.port == internal && !reader.has_problem(MANAGER_INTERNAL_PORT)))
+        {
+            reader.problem(
+                "COMFY_PORT",
+                "must differ from the public and loopback manager ports".to_owned(),
             );
         }
         reader.finish()?;
@@ -160,6 +179,8 @@ impl Config {
             hf_token,
             huggingface_token,
             manager_auth_token,
+            runtime,
+            services,
         })
     }
 
@@ -194,7 +215,7 @@ where
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigProblem {
     /// The environment variable name.
-    pub key: &'static str,
+    pub key: String,
     /// Why the value was rejected. Never contains a credential.
     pub reason: String,
 }
@@ -216,7 +237,7 @@ fn describe(problems: &[ConfigProblem]) -> String {
 }
 
 struct Reader {
-    values: HashMap<&'static str, OsString>,
+    values: HashMap<String, OsString>,
     problems: Vec<ConfigProblem>,
 }
 
@@ -230,11 +251,10 @@ impl Reader {
         let mut values = HashMap::new();
         for (key, value) in vars {
             let key: OsString = key.into();
-            if let Some(known) = key
-                .to_str()
-                .and_then(|key| KNOWN_KEYS.iter().find(|known| **known == key))
+            if let Some(key) = key.to_str()
+                && (KNOWN_KEYS.contains(&key) || runtime::is_known_key(key))
             {
-                values.insert(*known, value.into());
+                values.insert(key.to_owned(), value.into());
             }
         }
         Self {
@@ -243,8 +263,11 @@ impl Reader {
         }
     }
 
-    fn problem(&mut self, key: &'static str, reason: String) {
-        self.problems.push(ConfigProblem { key, reason });
+    fn problem(&mut self, key: &str, reason: String) {
+        self.problems.push(ConfigProblem {
+            key: key.to_owned(),
+            reason,
+        });
     }
 
     fn has_problem(&self, key: &str) -> bool {
@@ -253,7 +276,7 @@ impl Reader {
 
     /// The value of `key`, or `None` when it is unset, empty or not UTF-8 (the last one is
     /// recorded as a problem without echoing the value).
-    fn get(&mut self, key: &'static str) -> Option<String> {
+    fn get(&mut self, key: &str) -> Option<String> {
         let value = self.values.get(key)?;
         match value.to_str() {
             Some("") => None,
@@ -265,17 +288,17 @@ impl Reader {
         }
     }
 
-    fn text(&mut self, key: &'static str, default: &str) -> String {
+    fn text(&mut self, key: &str, default: &str) -> String {
         self.get(key).unwrap_or_else(|| default.to_owned())
     }
 
-    fn secret(&mut self, key: &'static str) -> Option<Secret> {
+    fn secret(&mut self, key: &str) -> Option<Secret> {
         self.get(key).map(Secret::new)
     }
 
     fn parsed<T>(
         &mut self,
-        key: &'static str,
+        key: &str,
         default: T,
         parse: impl FnOnce(&str) -> Result<T, String>,
     ) -> T {
@@ -335,8 +358,12 @@ mod tests {
         Config::from_vars(vars.iter().copied())
     }
 
-    fn keys(error: &ConfigError) -> Vec<&'static str> {
-        error.problems.iter().map(|problem| problem.key).collect()
+    fn keys(error: &ConfigError) -> Vec<&str> {
+        error
+            .problems
+            .iter()
+            .map(|problem| problem.key.as_str())
+            .collect()
     }
 
     #[test]

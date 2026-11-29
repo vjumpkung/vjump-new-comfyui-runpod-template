@@ -1,0 +1,154 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use tempfile::TempDir;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+};
+
+use super::*;
+
+fn settings(dir: &TempDir, port: u16) -> RuntimeSettings {
+    RuntimeSettings {
+        cwd: dir.path().to_owned(),
+        command: "sleep 30".to_owned(),
+        program_log: dir.path().join("program.log"),
+        port,
+        ready_timeout: Duration::from_secs(12),
+        autorestart: false,
+    }
+}
+
+async fn listener() -> TcpListener {
+    TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap()
+}
+
+async fn until(
+    runtime: &ComfyRuntime,
+    predicate: impl Fn(&RuntimeStatus) -> bool,
+) -> RuntimeStatus {
+    time::timeout(Duration::from_secs(8), async {
+        loop {
+            let status = runtime.snapshot();
+            if predicate(&status) {
+                return status;
+            }
+            time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("runtime did not transition: {:?}", runtime.snapshot()))
+}
+
+#[tokio::test]
+async fn holds_maintenance_during_actions_and_adopts_after_handle_drop() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("process.pid");
+    let socket = listener().await;
+    let port = socket.local_addr().unwrap().port();
+    let events = Arc::new(RwLock::new(Vec::new()));
+    let status_events = Arc::clone(&events);
+    let runtime = ComfyRuntime::with_pid_file(
+        settings(&dir, port),
+        file.clone(),
+        Vec::new,
+        move |status| {
+            status_events.write().unwrap().push(status.state);
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(runtime.snapshot().state, RuntimeState::External);
+    assert_eq!(runtime.stop().await, Err(ActionError::ExternalRuntime));
+    assert_eq!(runtime.start().await, Err(ActionError::ExternalRuntime));
+    drop(socket);
+
+    let permit = runtime.try_maintenance().unwrap();
+    assert_eq!(runtime.start().await, Err(ActionError::Busy));
+    assert_eq!(
+        permit.restart().await.unwrap().state,
+        RuntimeState::Starting
+    );
+    let first = until(&runtime, |status| status.pid.is_some())
+        .await
+        .pid
+        .unwrap();
+    assert!(file.is_file());
+    assert_eq!(
+        runtime.restart().await.unwrap().state,
+        RuntimeState::Stopping
+    );
+    let replacement = until(&runtime, |status| {
+        status.pid.is_some_and(|pid| pid != first)
+    })
+    .await;
+    assert!(events.read().unwrap().windows(3).any(|states| states
+        == [
+            RuntimeState::Stopping,
+            RuntimeState::Stopped,
+            RuntimeState::Starting,
+        ]));
+    drop(runtime);
+
+    let runtime = ComfyRuntime::with_pid_file(settings(&dir, port), file.clone(), Vec::new, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(runtime.snapshot().pid, replacement.pid);
+    assert_eq!(runtime.stop().await.unwrap().state, RuntimeState::Stopping);
+    until(&runtime, |status| status.state == RuntimeState::Stopped).await;
+    assert!(!file.exists());
+    let pid = i32::try_from(replacement.pid.unwrap()).unwrap();
+    // SAFETY: The fixture's original parent is still this test process. Reap only its PID.
+    assert_eq!(unsafe { libc::waitpid(pid, std::ptr::null_mut(), 0) }, pid);
+}
+
+#[tokio::test]
+async fn readiness_requires_http_200_from_system_stats() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("process.pid");
+    let socket = listener().await;
+    let address = socket.local_addr().unwrap();
+    drop(socket);
+    let runtime =
+        ComfyRuntime::with_pid_file(settings(&dir, address.port()), file, Vec::new, |_| {})
+            .await
+            .unwrap();
+    runtime.start().await.unwrap();
+    until(&runtime, |status| status.pid.is_some()).await;
+
+    let socket = TcpListener::bind(address).await.unwrap();
+    let ready = Arc::new(AtomicBool::new(false));
+    let (observed, mut observations) = tokio::sync::mpsc::unbounded_channel();
+    let http_ready = Arc::clone(&ready);
+    let server = tokio::spawn(async move {
+        loop {
+            let (mut connection, _) = socket.accept().await.unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                let mut byte = [0];
+                if connection.read(&mut byte).await.unwrap() == 0 {
+                    break;
+                }
+                request.push(byte[0]);
+            }
+            assert!(request.starts_with(b"GET /system_stats HTTP/1.1\r\n"));
+            let response: &[u8] = if http_ready.load(Ordering::Relaxed) {
+                b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+            } else {
+                b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
+            };
+            connection.write_all(response).await.unwrap();
+            observed.send(()).unwrap();
+        }
+    });
+    time::timeout(Duration::from_secs(4), observations.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(runtime.snapshot().state, RuntimeState::Starting);
+    ready.store(true, Ordering::Relaxed);
+    until(&runtime, |status| status.state == RuntimeState::Running).await;
+    server.abort();
+    runtime.stop().await.unwrap();
+    until(&runtime, |status| status.state == RuntimeState::Stopped).await;
+}

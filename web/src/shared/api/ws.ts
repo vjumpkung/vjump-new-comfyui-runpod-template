@@ -7,6 +7,11 @@ const FRAME_TYPES = new Set([
   'log.lines',
   'system.updated',
   'tunnel.updated',
+  'catalog.updated',
+  'download.updated',
+  'download.progress',
+  'download.removed',
+  'token.required',
 ])
 
 export function wsUrl(location: Pick<Location, 'protocol' | 'host'>): string {

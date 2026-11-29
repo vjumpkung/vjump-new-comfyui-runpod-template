@@ -1,12 +1,22 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { ConflictDialog } from '@/features/models/conflict-dialog'
+import { downloadUrl, providerForUrl } from '@/features/models/model-input'
+import { conflictChoices, tokenRequired } from '@/features/models/submission-errors'
+import { TokenDialog } from '@/features/models/token-dialog'
+import { useTokenPrompts } from '@/features/models/token-prompts'
 import { ServiceLinks, StorageDetails, SystemDetails } from '@/features/overview/system-panels'
 import { LogViewer } from '@/features/runtime/log-viewer'
 import { RuntimeControls, RuntimeDetail } from '@/features/runtime/runtime-controls'
 import { runtimeError } from '@/features/runtime/runtime-model'
+import { Credentials } from '@/features/settings/credentials'
 import { About, Appearance } from '@/features/settings/settings-panels'
+import type { ConflictPolicy } from '@/shared/api/contracts/ConflictPolicy'
+import type { DownloadRequest } from '@/shared/api/contracts/DownloadRequest'
+import { ApiError } from '@/shared/api/http'
+import { createDownload } from '@/shared/api/models'
 import { t } from '@/shared/i18n/t'
 import { applyTheme, useResolvedTheme } from '@/shared/lib/theme'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
@@ -15,6 +25,7 @@ import { Section } from '@/shared/ui/section'
 import { Toaster } from '@/shared/ui/sonner'
 
 import { useConnection, type ManagerState } from './manager-state'
+import { ModelsPage } from './models-page'
 import { Header, type Page } from './shell/header'
 import { LoadState } from './shell/load-state'
 
@@ -26,13 +37,18 @@ function signalMounted() {
 
 export function App({ manager }: { manager: ManagerState }) {
   const [page, setPage] = useState<Page>('overview')
+  const [conflict, setConflict] = useState<{
+    request: DownloadRequest
+    choices: ConflictPolicy[]
+  }>()
+  const submitRef = useRef<HTMLButtonElement>(null)
   const theme = useResolvedTheme()
   const { status, authEnabled } = useConnection()
   const pollInterval = status === 'reconnecting' ? 5_000 : false
   const runtime = useQuery({ ...manager.runtime, refetchInterval: pollInterval })
   const system = useQuery({
     ...manager.system,
-    enabled: page === 'overview' || page === 'settings',
+    enabled: page === 'overview' || page === 'settings' || page === 'models',
     refetchInterval: pollInterval,
   })
   const links = useQuery({
@@ -45,6 +61,12 @@ export function App({ manager }: { manager: ManagerState }) {
     enabled: page === 'comfyui',
     refetchInterval: pollInterval,
   })
+  const settings = useQuery({
+    ...manager.settings,
+    enabled: page === 'settings',
+    refetchInterval: pollInterval,
+  })
+  const download = useMutation({ mutationFn: submitDownload })
   const lifecycle = useMutation({
     mutationFn: manager.runAction,
     onSuccess: (_, action) => {
@@ -56,6 +78,36 @@ export function App({ manager }: { manager: ManagerState }) {
     },
   })
   const runtimeProps = { status: runtime.data, pending: lifecycle.isPending, run: lifecycle.mutate }
+  const disks = system.data?.disks
+  const volume = disks?.find(({ mount }) => mount !== '/') ?? disks?.[0]
+
+  async function submitDownload(request: DownloadRequest): Promise<void> {
+    try {
+      const { result } = await createDownload(request)
+      toast.success(result)
+      void manager.reloadDownloads()
+    } catch (error) {
+      const choices = conflictChoices(error)
+      const url = downloadUrl(request.url)
+      const demand = tokenRequired(error, url && providerForUrl(url))
+      if (choices) {
+        setConflict({ request, choices })
+      } else if (demand) {
+        const { job_id: id, ...prompt } = demand
+        useTokenPrompts.getState().enqueue(prompt, {
+          key: id ?? 'custom-url',
+          run: () => (id ? manager.runDownloadAction(id, 'retry') : submitDownload(request)),
+        })
+        void manager.reloadDownloads()
+      } else {
+        toast.error(
+          error instanceof ApiError && error.code === 'invalid'
+            ? t('models.custom.invalidRequest')
+            : t('error.generic'),
+        )
+      }
+    }
+  }
 
   useEffect(() => {
     applyTheme(theme)
@@ -121,6 +173,13 @@ export function App({ manager }: { manager: ManagerState }) {
         )}
         {page === 'settings' && (
           <>
+            <Section title={t('settings.credentials')}>
+              <LoadState query={settings} section={t('settings.credentials')}>
+                {({ credentials }) => (
+                  <Credentials presence={credentials} reload={manager.reloadSettings} />
+                )}
+              </LoadState>
+            </Section>
             <Section title={t('settings.appearance')}>
               <Appearance />
             </Section>
@@ -131,10 +190,29 @@ export function App({ manager }: { manager: ManagerState }) {
             </Section>
           </>
         )}
-        {(page === 'models' || page === 'nodes' || page === 'outputs') && (
-          <Empty>{t('app.placeholder')}</Empty>
+        {page === 'models' && (
+          <ModelsPage
+            manager={manager}
+            pollInterval={pollInterval}
+            submit={download.mutate}
+            pending={download.isPending}
+            submitRef={submitRef}
+            free={volume?.free}
+          />
         )}
+        {(page === 'nodes' || page === 'outputs') && <Empty>{t('app.placeholder')}</Empty>}
       </main>
+      <ConflictDialog
+        choices={conflict?.choices}
+        choose={(on_conflict) => {
+          if (!conflict) return
+          setConflict(undefined)
+          download.mutate({ ...conflict.request, on_conflict })
+        }}
+        dismiss={() => setConflict(undefined)}
+        finalFocus={submitRef}
+      />
+      <TokenDialog reloadSettings={manager.reloadSettings} suspended={Boolean(conflict)} />
       <Toaster label={t('app.notifications')} />
     </>
   )

@@ -86,7 +86,9 @@ describe('PH2 shell', () => {
     expect(onMounted).toHaveBeenCalledOnce()
     expect(screen.getByRole('banner').textContent).toContain('Resource Manager')
     await screen.findByText('No GPU reported.')
-    for (const page of ['Models', 'Custom nodes', 'Outputs']) {
+    navigate('Models')
+    expect(screen.getByRole('heading', { name: 'Packs' })).toBeTruthy()
+    for (const page of ['Custom nodes', 'Outputs']) {
       navigate(page)
       expect(screen.getByRole('heading', { name: page })).toBeTruthy()
       expect(screen.getByText('This page is a placeholder.')).toBeTruthy()

@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 
+import { useTokenPrompts } from '@/features/models/token-prompts'
 import { useLogStore } from '@/features/runtime/log-buffer'
 import type { LogLine } from '@/shared/api/contracts/LogLine'
 import type { RuntimeStatus } from '@/shared/api/contracts/RuntimeStatus'
@@ -17,6 +18,8 @@ import {
   type RuntimeAction,
 } from '@/shared/api/manager'
 import { connectWs } from '@/shared/api/ws'
+
+import { createDownloadState } from './download-state'
 
 export const useConnection = create<{
   status: 'connecting' | 'connected' | 'reconnecting'
@@ -38,6 +41,7 @@ export function applyTunnel(links: ServiceLink[], update: TunnelUpdate): Service
 }
 
 export function createManagerState(client: QueryClient) {
+  const modelState = createDownloadState(client)
   let runtimeEvent: RuntimeStatus | undefined
   let systemEvent: SystemUpdated | undefined
   let tunnelEvents: Map<number, TunnelUpdate> | undefined
@@ -189,10 +193,32 @@ export function createManagerState(client: QueryClient) {
       case 'log.lines':
         applyLines(frame.data.lines)
         break
+      case 'catalog.updated':
+        void modelState.reloadCatalog()
+        break
+      case 'download.updated':
+      case 'download.progress':
+      case 'download.removed':
+        modelState.onDownloadFrame(frame)
+        break
+      case 'token.required': {
+        const { provider, reason, job_id: id } = frame.data
+        useTokenPrompts.getState().enqueue(
+          { provider, reason },
+          id
+            ? {
+                key: id,
+                run: () => modelState.runDownloadAction(id, 'retry'),
+              }
+            : undefined,
+        )
+        break
+      }
     }
   }
 
   return {
+    ...modelState,
     runtime,
     system,
     links,

@@ -6,10 +6,16 @@
 
 #![warn(missing_docs)]
 
+mod events;
+mod runtime;
+mod system;
+
 /// REST v1 DTOs (`/api/v1`), shared with the browser UI through generated TypeScript.
 pub mod v1 {
     use serde::{Deserialize, Serialize};
     use ts_rs::TS;
+
+    pub use crate::{events::*, runtime::*, system::*};
 
     /// Liveness status reported by `GET /api/v1/health`.
     ///

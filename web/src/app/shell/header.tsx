@@ -1,6 +1,10 @@
+import { cn } from 'cn'
+import { ExternalLink } from 'lucide-react'
+
 import { RuntimeControls, type RuntimeControlsProps } from '@/features/runtime/runtime-controls'
 import { t } from '@/shared/i18n/t'
 import { pages, type Page } from '@/shared/lib/hash-page'
+import { buttonVariants } from '@/shared/ui/button'
 
 import { ThemeToggle } from './theme-toggle'
 
@@ -52,17 +56,39 @@ function Navigation({ page, mobile = false }: NavigationProps & { mobile?: boole
   )
 }
 
-export function Header({ page, runtime }: NavigationProps & { runtime: RuntimeControlsProps }) {
+export function Header({
+  page,
+  runtime,
+  comfyHref,
+}: NavigationProps & { runtime: RuntimeControlsProps; comfyHref?: string }) {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-[12px]">
-      <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-2 px-6 sm:px-8 lg:gap-4">
-        <span className="min-w-0 text-row-title wrap-anywhere text-foreground">
+      <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-2 px-6 max-[24rem]:gap-1 max-[24rem]:px-4 sm:px-8 lg:gap-4">
+        <span className="min-w-0 text-row-title wrap-anywhere text-foreground max-[24rem]:text-control">
           {t('app.name')}
         </span>
-        <div className="flex shrink-0 items-center gap-2 lg:gap-4">
+        <div className="flex shrink-0 items-center gap-2 max-[24rem]:gap-1 lg:gap-4">
           <Navigation page={page} />
           <div className="hidden h-6 border-l lg:block" aria-hidden="true" />
           <RuntimeControls {...runtime} compact />
+          <a
+            className={cn(
+              buttonVariants({
+                variant: 'outline',
+                size: 'icon',
+                className: 'aria-disabled:opacity-50 aria-disabled:hover:bg-card',
+              }),
+            )}
+            href={comfyHref}
+            role={comfyHref ? undefined : 'link'}
+            aria-disabled={comfyHref ? undefined : true}
+            aria-label={t('services.comfyui')}
+            title={t(comfyHref ? 'services.comfyui' : 'services.comfyUnavailable')}
+            target="_blank"
+            rel="noopener"
+          >
+            <ExternalLink aria-hidden="true" />
+          </a>
           <ThemeToggle />
         </div>
       </div>

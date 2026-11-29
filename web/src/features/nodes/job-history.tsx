@@ -6,7 +6,11 @@ import { Empty } from '@/shared/ui/empty'
 
 import { jobChip } from './node-model'
 
-const columns = ['nodes.history.time', 'nodes.history.items', 'nodes.history.status'] as const
+const columns = [
+  ['nodes.history.time', 'w-auto'],
+  ['nodes.history.items', 'w-20'],
+  ['nodes.history.status', 'w-36'],
+] as const
 
 export function JobHistory({
   jobs,
@@ -25,11 +29,11 @@ export function JobHistory({
       aria-label={t('nodes.history')}
       className="min-w-0 overflow-x-auto rounded-lg border"
     >
-      <table className="w-full text-left">
+      <table className="w-full min-w-[22rem] table-fixed text-left">
         <thead className="bg-secondary text-secondary-foreground">
           <tr>
-            {columns.map((label) => (
-              <th scope="col" key={label} className="px-3 py-2 text-label">
+            {columns.map(([label, width]) => (
+              <th scope="col" key={label} className={`px-3 py-2 text-label ${width}`}>
                 {t(label)}
               </th>
             ))}

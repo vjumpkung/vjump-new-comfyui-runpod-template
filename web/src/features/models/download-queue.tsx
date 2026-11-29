@@ -90,13 +90,13 @@ const DownloadRow = memo(function DownloadRow({ job, run }: { job: DownloadJob; 
 
   return (
     <tr className="border-b align-top last:border-b-0">
-      <th scope="row" className="max-w-64 px-3 py-3 text-left text-control wrap-anywhere">
+      <th scope="row" className="px-3 py-3 text-left text-control wrap-anywhere">
         {job.name}
         {job.failure && (
           <div className="mt-1 text-label text-muted-foreground">{job.failure.message}</div>
         )}
       </th>
-      <td className="px-3 py-3 text-control">{job.category}</td>
+      <td className="px-3 py-3 text-control wrap-anywhere">{job.category}</td>
       <td className="px-3 py-3 text-control">{t(`models.provider.${job.provider}`)}</td>
       <td className="px-3 py-3">
         <Badge
@@ -111,7 +111,7 @@ const DownloadRow = memo(function DownloadRow({ job, run }: { job: DownloadJob; 
           {t(`models.state.${job.state}`)}
         </Badge>
       </td>
-      <td className="min-w-40 px-3 py-3">
+      <td className="px-3 py-3">
         <Progress job={job} />
       </td>
       <td className="p-2">
@@ -169,12 +169,12 @@ const DownloadRow = memo(function DownloadRow({ job, run }: { job: DownloadJob; 
 })
 
 const columns = [
-  'models.queue.name',
-  'common.category',
-  'models.queue.provider',
-  'models.queue.status',
-  'models.queue.progress',
-  'models.queue.actions',
+  ['models.queue.name', 'w-auto'],
+  ['common.category', 'w-32'],
+  ['models.queue.provider', 'w-32'],
+  ['models.queue.status', 'w-36'],
+  ['models.queue.progress', 'w-52'],
+  ['models.queue.actions', 'w-24'],
 ] as const
 
 export function DownloadQueue({ jobs, run }: { jobs: DownloadJob[]; run: RunAction }) {
@@ -184,13 +184,13 @@ export function DownloadQueue({ jobs, run }: { jobs: DownloadJob[]; run: RunActi
       role="region"
       tabIndex={0}
       aria-label={t('models.queue')}
-      className="min-w-0 overflow-x-auto rounded-lg border"
+      className="max-h-[min(28rem,60dvh)] min-w-0 overflow-auto scroll-pt-10 rounded-lg border [scrollbar-gutter:stable]"
     >
-      <table className="w-full text-left">
-        <thead className="bg-secondary text-secondary-foreground">
+      <table className="w-full min-w-[52rem] table-fixed text-left">
+        <thead className="sticky top-0 z-10 bg-secondary text-secondary-foreground">
           <tr>
-            {columns.map((label) => (
-              <th scope="col" key={label} className="px-3 py-2 text-label">
+            {columns.map(([label, width]) => (
+              <th scope="col" key={label} className={`px-3 py-2 text-label ${width}`}>
                 {t(label)}
               </th>
             ))}

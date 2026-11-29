@@ -74,11 +74,16 @@ export function RuntimeControls({
         <DropdownMenu>
           <DropdownMenuTrigger
             ref={menuTrigger}
-            render={<Button variant="outline" className={`${tone} px-3 hover:text-foreground`} />}
+            render={
+              <Button
+                variant="outline"
+                className={`${tone} px-3 hover:text-foreground max-[24rem]:px-2 max-[24rem]:text-xs`}
+              />
+            }
             aria-label={`${t('runtime.actions')} · ${label}`}
           >
             <span role="status">{label}</span>
-            <ChevronDown data-icon="inline-end" aria-hidden="true" />
+            <ChevronDown data-icon="inline-end" className="max-[26rem]:hidden" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="z-50 border bg-popover shadow-lg">
             {controls.map(({ action, Icon }) => (

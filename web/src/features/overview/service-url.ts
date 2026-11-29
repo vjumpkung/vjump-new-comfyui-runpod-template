@@ -1,4 +1,5 @@
 import type { ServiceLink } from '@/shared/api/contracts/ServiceLink'
+import type { SystemPlatform } from '@/shared/api/contracts/SystemPlatform'
 
 /** Absolute overrides and provider/tunnel links win on the server. */
 export function serviceUrl(link: ServiceLink, pageHref: string): string | undefined {
@@ -18,4 +19,18 @@ export function serviceUrl(link: ServiceLink, pageHref: string): string | undefi
   } catch {
     return undefined
   }
+}
+
+export function comfyOpenUrl(
+  links: ServiceLink[],
+  platform: SystemPlatform,
+  pageHref: string,
+): string | undefined {
+  const comfy = links.find((link) => link.service === 'comfyui')
+  if (!comfy) return undefined
+  const target =
+    platform === 'vast'
+      ? links.find((link) => link.service === 'tunnel' && link.port === comfy.port)
+      : comfy
+  return target && serviceUrl(target, pageHref)
 }

@@ -245,10 +245,15 @@ describe('PH4 custom node flows', () => {
     expect(await screen.findByRole('button', { name: 'Installing 1/2…' })).toBeTruthy()
     expect(progress.getByText('Installed first.')).toBeTruthy()
     expect(progress.getByText('requirements.txt')).toBeTruthy()
-    expect(progress.getByText('Logs (2)')).toBeTruthy()
+    const logs = progress.getByRole('button', { name: 'Logs (2)' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(logs)
+    const logDialog = await screen.findByRole('dialog', { name: 'Install log for first' })
     expect(
-      screen.getByRole('region', { name: 'Install log for first', hidden: true }).textContent,
+      within(logDialog).getByRole('region', { name: 'Install log for first' }).textContent,
     ).toBe(`Cloning ${first}\nRunning install.py`)
+    fireEvent.click(within(logDialog).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     view.emit({
       type: 'node.item',
@@ -374,9 +379,10 @@ describe('PH4 custom node flows', () => {
     expect(rows[1].getAttribute('aria-pressed')).toBe('true')
     expect(progress().getByText('Already installed')).toBeTruthy()
     expect(progress().getByText('None')).toBeTruthy()
-    expect(progress().getByText('Logs (1)')).toBeTruthy()
+    fireEvent.click(progress().getByRole('button', { name: 'Logs (1)' }))
+    const logDialog = await screen.findByRole('dialog', { name: 'Install log for second' })
     expect(
-      screen.getByRole('region', { name: 'Install log for second', hidden: true }).textContent,
+      within(logDialog).getByRole('region', { name: 'Install log for second' }).textContent,
     ).toBe('boom')
   })
 

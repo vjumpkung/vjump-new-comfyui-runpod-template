@@ -36,11 +36,11 @@ const services = [
   },
 ]
 
-function mockServer(runtimeState = runtime) {
+function mockServer(runtimeState = runtime, systemInfo = system, serviceLinks = services) {
   const request = vi.fn((path: string, init?: RequestInit) => {
     const url = new URL(path, window.location.origin)
-    if (url.pathname === '/api/v1/system') return Promise.resolve(Response.json(system))
-    if (url.pathname === '/api/v1/links') return Promise.resolve(Response.json(services))
+    if (url.pathname === '/api/v1/system') return Promise.resolve(Response.json(systemInfo))
+    if (url.pathname === '/api/v1/links') return Promise.resolve(Response.json(serviceLinks))
     if (url.pathname === '/api/v1/runtime') return Promise.resolve(Response.json(runtimeState))
     if (url.pathname === '/api/v1/nodes/jobs') return Promise.resolve(Response.json([]))
     if (url.pathname === '/api/v1/outputs')
@@ -60,11 +60,12 @@ function renderApp() {
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   })
   const manager = createManagerState(client)
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <App manager={manager} />
     </QueryClientProvider>,
   )
+  return { ...view, manager }
 }
 
 function navigate(name: string) {
@@ -172,13 +173,56 @@ describe('manager shell', () => {
     expect(await screen.findByText('No CUDA detected — recreate the pod')).toBeTruthy()
     expect(screen.getByText(/Anyone who can reach this VastAI instance/)).toBeTruthy()
     expect(screen.getByText('1 KiB free of 2 KiB')).toBeTruthy()
-    const comfy = await screen.findByRole('link', { name: 'Open ComfyUI' })
+    const comfy = await within(screen.getByRole('main')).findByRole('link', {
+      name: 'Open ComfyUI',
+    })
     expect(new URL(comfy.getAttribute('href')!).port).toBe('8188')
     expect(comfy.getAttribute('target')).toBe('_blank')
     expect(comfy.getAttribute('rel')).toBe('noopener')
     expect(screen.getByRole('link', { name: 'Tunnel · 8888' }).getAttribute('href')).toBe(
       'https://test.trycloudflare.com/',
     )
+  })
+
+  it('opens the RunPod proxy from the header only while ComfyUI is ready', async () => {
+    window.history.replaceState(null, '', '/#/outputs')
+    const proxy = 'https://pod-123-8188.proxy.runpod.net/'
+    mockServer({ state: 'starting', since_ms: 1 }, { ...system, platform: 'runpod' }, [
+      { ...services[0], kind: 'absolute', url: proxy },
+    ])
+    const { manager } = renderApp()
+    const header = within(screen.getByRole('banner'))
+    await header.findByText('Starting')
+    const shortcut = header.getByRole('link', { name: 'Open ComfyUI' })
+    expect(shortcut.getAttribute('aria-disabled')).toBe('true')
+    expect(shortcut.hasAttribute('href')).toBe(false)
+
+    act(() => {
+      manager.onFrame({ type: 'runtime.status', seq: 2, data: { state: 'running', since_ms: 2 } })
+    })
+    await waitFor(() => expect(shortcut.getAttribute('href')).toBe(proxy))
+    expect(shortcut.getAttribute('target')).toBe('_blank')
+    act(() => {
+      manager.onFrame({ type: 'runtime.status', seq: 3, data: { state: 'stopping', since_ms: 3 } })
+    })
+    await waitFor(() => expect(shortcut.hasAttribute('href')).toBe(false))
+  })
+
+  it('opens the VastAI tunnel only while a ComfyUI tunnel is available', async () => {
+    const { manager } = renderApp()
+    const header = within(screen.getByRole('banner'))
+    await header.findByText('Running')
+    const shortcut = header.getByRole('link', { name: 'Open ComfyUI' })
+    expect(shortcut.hasAttribute('href')).toBe(false)
+    const url = 'https://comfy.trycloudflare.com/'
+    act(() => {
+      manager.onFrame({ type: 'tunnel.updated', seq: 2, data: { port: 8188, state: 'up', url } })
+    })
+    await waitFor(() => expect(shortcut.getAttribute('href')).toBe(url))
+    act(() => {
+      manager.onFrame({ type: 'tunnel.updated', seq: 3, data: { port: 8188, state: 'down' } })
+    })
+    await waitFor(() => expect(shortcut.hasAttribute('href')).toBe(false))
   })
 
   it('shows a selectable manual copy dialog and dismisses it with Escape', async () => {

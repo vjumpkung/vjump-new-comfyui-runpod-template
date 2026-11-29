@@ -11,7 +11,11 @@ import { Field, FieldLabel } from '@/shared/ui/field'
 import { splitNodeLines, validateNodeUrls } from './node-input'
 import { submitFailure } from './submit-failure'
 
-const columns = ['nodes.install.url', 'nodes.install.status', 'nodes.install.actions'] as const
+const columns = [
+  ['nodes.install.url', 'w-auto'],
+  ['nodes.install.status', 'w-3/8'],
+  ['nodes.install.actions', 'w-24'],
+] as const
 
 export function InstallForm({
   submit,
@@ -118,11 +122,11 @@ export function InstallForm({
           aria-label={t('nodes.install.pending')}
           className="min-w-0 overflow-x-auto rounded-lg border"
         >
-          <table className="w-full text-left">
+          <table className="w-full min-w-[28rem] table-fixed text-left">
             <thead className="bg-secondary text-secondary-foreground">
               <tr>
-                {columns.map((label) => (
-                  <th scope="col" key={label} className="px-3 py-2 text-label">
+                {columns.map(([label, width]) => (
+                  <th scope="col" key={label} className={`px-3 py-2 text-label ${width}`}>
                     {t(label)}
                   </th>
                 ))}
@@ -135,12 +139,12 @@ export function InstallForm({
                   <tr key={`${index}:${url}`} className="border-b align-top last:border-b-0">
                     <th
                       scope="row"
-                      className="max-w-96 px-3 py-3 text-left font-mono text-code-block font-normal wrap-anywhere"
+                      className="px-3 py-3 text-left font-mono text-code-block font-normal wrap-anywhere"
                     >
                       {url}
                     </th>
                     <td
-                      className={`px-3 py-3 text-label ${problem ? 'text-pink-ink' : 'text-muted-foreground'}`}
+                      className={`px-3 py-3 text-label wrap-anywhere ${problem ? 'text-pink-ink' : 'text-muted-foreground'}`}
                     >
                       {problem ?? t('nodes.install.ready')}
                     </td>

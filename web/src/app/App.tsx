@@ -7,6 +7,7 @@ import { downloadUrl, providerForUrl } from '@/features/models/model-input'
 import { conflictChoices, tokenRequired } from '@/features/models/submission-errors'
 import { TokenDialog } from '@/features/models/token-dialog'
 import { useTokenPrompts } from '@/features/models/token-prompts'
+import { comfyOpenUrl } from '@/features/overview/service-url'
 import { ServiceLinks, StorageDetails, SystemDetails } from '@/features/overview/system-panels'
 import { LogViewer } from '@/features/runtime/log-viewer'
 import { RuntimeControls, RuntimeDetail } from '@/features/runtime/runtime-controls'
@@ -55,12 +56,10 @@ export function App({ manager }: { manager: ManagerState }) {
   const runtime = useQuery({ ...manager.runtime, refetchInterval: pollInterval })
   const system = useQuery({
     ...manager.system,
-    enabled: page === 'overview' || page === 'settings' || page === 'models',
     refetchInterval: pollInterval,
   })
   const links = useQuery({
     ...manager.links,
-    enabled: page === 'overview',
     refetchInterval: pollInterval,
   })
   const logs = useQuery({
@@ -85,6 +84,10 @@ export function App({ manager }: { manager: ManagerState }) {
     },
   })
   const runtimeProps = { status: runtime.data, pending: lifecycle.isPending, run: lifecycle.mutate }
+  const comfyHref =
+    runtime.data?.state === 'running' && !lifecycle.isPending && system.data && links.data
+      ? comfyOpenUrl(links.data, system.data.platform, window.location.href)
+      : undefined
   const systemLoading = system.isPending && !system.isFetched
   const disks = system.data?.disks
   const volume = disks?.find(({ mount }) => mount !== '/') ?? disks?.[0]
@@ -134,7 +137,7 @@ export function App({ manager }: { manager: ManagerState }) {
       >
         {t('app.skip')}
       </a>
-      <Header page={page} runtime={runtimeProps} />
+      <Header page={page} runtime={runtimeProps} comfyHref={comfyHref} />
       <main
         id="main-content"
         tabIndex={-1}

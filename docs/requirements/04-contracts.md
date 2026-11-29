@@ -1,6 +1,6 @@
 # 04 — Contracts (REST, WebSocket, legacy, schemas, state)
 
-Every wire type is defined once in `crates/contracts`, and every shape has a JSON snapshot test (`01-architecture.md` §8).
+Every wire type is defined once in `crates/contracts`, and every shape has a JSON snapshot test (`01-architecture.md` §8). TypeScript types for the UI are generated from it by ts-rs (D-33).
 
 ## 1. Conventions (v1)
 

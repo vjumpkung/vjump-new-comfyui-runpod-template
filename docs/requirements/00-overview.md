@@ -3,20 +3,20 @@
 | | |
 |---|---|
 | Project | `vjumpkung-comfyui-runpod-template` |
-| Status | Requirements v1.0 (2026-11-27). Implementation starts at PH0 (`08-phases.md`). |
-| Language | Rust (server and browser UI). Bash and small Python helpers inside the image. |
+| Status | Requirements v1.1 (2026-11-29). Implementation starts at PH1 (`08-phases.md`); PH0 was dropped (D-34). |
+| Language | Rust (server), TypeScript (browser UI). Bash and small Python helpers inside the image. |
 | Targets | Docker image, `linux/amd64`, NVIDIA GPUs, **CUDA 13 only**. Runs on RunPod and VastAI. |
 
 ## 1. Purpose
 
-A cloud GPU image that boots ComfyUI together with a **Resource Manager**: a Rust web app for downloading models, installing custom nodes, watching logs, controlling ComfyUI and collecting outputs. It replaces three legacy projects (§6) with one repository, one Rust server binary and one Rust/GPUI web UI compiled to WebAssembly.
+A cloud GPU image that boots ComfyUI together with a **Resource Manager**: a Rust web app for downloading models, installing custom nodes, watching logs, controlling ComfyUI and collecting outputs. It replaces three legacy projects (§6) with one repository, one Rust server binary and one React + TypeScript web UI.
 
 ## 2. Goals
 
 1. **Parity first.** Every feature of the legacy backend and frontend still works. The legacy endpoints that external scripts call keep their exact shapes (`04-contracts.md` §5).
 2. **Better downloads.** Byte progress, speed and ETA, pause, cancel and retry, and a history that survives restarts.
 3. **Over-the-air content.** The model-pack index comes from a URL set by `MODEL_PACKS_URL`. Custom-node lists and `custom_script.sh` stay remote as before. A new pack or node list needs no image rebuild.
-4. **One stack.** A Rust server (axum) and a Rust UI (GPUI through gpui-kit, `wasm32-unknown-unknown`) share typed contracts.
+4. **Shared contracts.** The Rust server (axum) and the React + TypeScript UI share typed contracts: the TypeScript types are generated from the Rust DTOs (D-33).
 5. **Clean Architecture + DDD.** Layered crates with an enforced dependency rule (`01-architecture.md`).
 6. **The vjump.dev design system** (`/DESIGN.md`) in light and dark, for mixed Thai and Latin text.
 7. **Automated image.** CI builds the image and pushes it to ghcr (`06-ci-cd.md`).
@@ -35,8 +35,8 @@ A cloud GPU image that boots ComfyUI together with a **Resource Manager**: a Rus
 | Platform | How users reach the container | Browser context | Notes |
 |---|---|---|---|
 | RunPod | `https://<pod-id>-<port>.proxy.runpod.net` (Cloudflare proxy) | Secure (HTTPS) | Proxy has a ~100 s idle timeout *(reference)*, so long requests stream and the WebSocket pings (FR-BE-WS-3). |
-| VastAI | `http://<public-ip>:<mapped-port>` (raw IP) | **Not secure** | No WebGPU, no SharedArrayBuffer, no `navigator.clipboard`. The UI must work with WebGL2 (FR-FE-PLAT-3). |
-| Either, with a tunnel | `https://<random>.trycloudflare.com` (FR-BE-TUN) | Secure | The only way to get HTTPS and WebGPU on VastAI. |
+| VastAI | `http://<public-ip>:<mapped-port>` (raw IP) | **Not secure** | No secure context: no SharedArrayBuffer (FR-FE-PLAT-2), no `navigator.clipboard` (FR-FE-CAP-3). |
+| Either, with a tunnel | `https://<random>.trycloudflare.com` (FR-BE-TUN) | Secure | The only way to get HTTPS (a secure context) on VastAI. |
 
 ## 5. System context
 
@@ -62,14 +62,14 @@ Browser (Chrome / Firefox)
 |---|---|
 | `01-architecture.md` | Bounded contexts, crates, dependency rule, coordination, errors, testing strategy |
 | `02-backend.md` | `FR-BE-*`: server behaviour |
-| `03-frontend.md` | `FR-FE-*`: GPUI web UI, browser matrix, design-system mapping |
+| `03-frontend.md` | `FR-FE-*`: React web UI, browser matrix, design-system mapping |
 | `04-contracts.md` | REST and WebSocket catalog, legacy contracts `LEG-*`, JSON schemas, state files |
 | `05-container.md` | `FR-IMG-*`, `FR-START-*`: Dockerfile, layout, ports, env vars, `start.sh`, `custom_script.sh` compatibility |
 | `06-ci-cd.md` | `FR-CI-*`: workflows, tags, caches, smoke and E2E tests |
 | `07-nfr.md` | `NFR-*`: security, performance, reliability, observability, UX, maintainability, compatibility |
 | `08-phases.md` | Phases PH0–PH6, exit criteria, **approval gate**, report template, phase status |
 | `09-traceability.md` | Legacy parity matrix, decision log `D-*`, items to validate, sources |
-| `../adr/` | ADR-0001 (UI technology, decided at PH0), ADR-0002 (architecture) |
+| `../adr/` | ADR-0003 (UI technology; supersedes ADR-0001), ADR-0002 (architecture) |
 | `/DESIGN.md` | Visual design system (normative for every UI decision) |
 
 ## 7. Conventions
@@ -90,7 +90,7 @@ Agents may read these to port behaviour. They must never modify them.
 | Legacy image | `D:\vjump\vjump-comfyui-runpod` | `Dockerfile`, `start.sh`, `start_process.sh`, `stop_process.sh`, `src/*` (nginx, `config.ini`, `extra_model_paths.yaml`, SageAttention wheel) |
 | Legacy backend (FastAPI) | `D:\vjump\vjumpkung-sd-ui-manager-backend` | `api.py`, `worker/download.py`, `worker/install_custom_node.py`, `resources/comfy_model_packs.json` |
 | Legacy frontend (Next.js) | `D:\vjump\vjump-resource-manager-frontend` | Screens, UX copy, model-type list (`src/lib/mockvalue.ts`) |
-| Portable desktop app | `D:\vjump\vjump-comfyui-portable-with-resource-manager` | Rust Clean Architecture patterns, download engines (`crates/infrastructure/src/models/acquisition/*`), `gdown_driver.py`, GUI structure, i18n keys |
+| Portable desktop app | `D:\vjump\vjump-comfyui-portable-with-resource-manager` | Rust Clean Architecture patterns, download engines (`crates/infrastructure/src/models/acquisition/*`), `gdown_driver.py`, GUI structure, i18n keys, React UI (`ui/src`: DESIGN.md shadcn components, feature layering) |
 | Remote boot script | `https://github.com/vjumpkung/vjump-runpod-notebooks-and-script` (`custom_script.sh`, `resource_list/*.json`, `extra_model_paths.yaml`) | Compatibility contract (`05-container.md` §7) |
 
 These requirements are **self-contained**. Reference files are porting aids, not specifications. Where a reference conflicts with a requirement, the requirement wins.
@@ -107,4 +107,4 @@ These requirements are **self-contained**. Reference files are porting aids, not
 | Volume | `/notebooks/my-runpod-volume`, the persistent mount. |
 | `STATE_DIR` | Manager state on the volume, by default `/notebooks/my-runpod-volume/.vjump-manager`. |
 | LEG contract | An HTTP contract that external scripts depend on. It is frozen (`04-contracts.md` §5). |
-| Secure context | A browser context served over HTTPS or from `localhost`. WebGPU, SharedArrayBuffer and the async clipboard need one. |
+| Secure context | A browser context served over HTTPS or from `localhost`. SharedArrayBuffer and the async clipboard need one. |

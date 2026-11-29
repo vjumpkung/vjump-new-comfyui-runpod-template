@@ -4,15 +4,15 @@
 
 | Phase | Name | Status | Approved by user on |
 |---|---|---|---|
-| PH0 | GPUI-web feasibility spike | **Current — not started** | — |
-| PH1 | Foundations | Blocked by PH0 gate | — |
+| PH0 | GPUI-web feasibility spike | **Dropped (D-34)** | — |
+| PH1 | Foundations | **Current — not started** | — |
 | PH2 | Runtime and system slice | Blocked | — |
 | PH3 | Downloads and catalog slice | Blocked | — |
 | PH4 | Custom nodes slice | Blocked | — |
 | PH5 | Outputs, settings, access, i18n, P1 features | Blocked | — |
 | PH6 | Hardening, acceptance, release | Blocked | — |
 
-Statuses: `Current — not started`, `Current — in progress`, `Awaiting approval`, `Approved`, `Blocked`. The agent sets `Awaiting approval` when it reports. Only after the user's explicit approval does it set `Approved` with the date, and the next phase to `Current — not started`.
+Statuses: `Current — not started`, `Current — in progress`, `Awaiting approval`, `Approved`, `Blocked`, `Dropped` (a phase removed by a `D-n`). The agent sets `Awaiting approval` when it reports. Only after the user's explicit approval does it set `Approved` with the date, and the next phase to `Current — not started`.
 
 ## 2. Gate protocol (normative; AGENTS.md repeats it)
 
@@ -28,7 +28,7 @@ Statuses: `Current — not started`, `Current — in progress`, `Awaiting approv
 ```markdown
 ## PHn report — <name>: DONE | BLOCKED
 **Exit criteria:** n/N passed  (list only the failed or waived ones, with reasons)
-**Evidence:** `cargo xtask check` → <last line>; CI run <sha/url>; browser matrix <n/N cells> (PH0, PH6)
+**Evidence:** `cargo xtask check` → <last line>; CI run <sha/url>; browser matrix <n/N cells> (PH1, PH6)
 **Delivered:** FR-…, FR-…, NFR-… (IDs only)
 **Deviations:** D-n <one line each> — docs updated: <file §>
 **Commits:** <hash> <type(area): summary>   (one line each)
@@ -41,26 +41,14 @@ Do not paste code, diffs, full logs or file listings into the report. Link to co
 
 ## 4. Phases
 
-### PH0 — GPUI-web feasibility spike (time-box: 3 working days of agent effort)
+### PH0 — GPUI-web feasibility spike (dropped)
 
-**Goal:** prove or disprove that GPUI via gpui-kit can carry this product in Chrome and Firefox, over plain HTTP and HTTPS. **Scope:** `spikes/gpui-web/` (throwaway). A minimal axum stub serves the bundle and one REST + one WS endpoint. **Validates** (the production implementation comes in later phases): FR-FE-PLAT-1/2/3/6, FR-FE-CAP-1..3, FR-FE-PERF-1, NFR-PERF-4, NFR-COMPAT-1.
-
-**Exit criteria.** Each check runs in every matrix cell: {Chrome, Firefox} × {Windows: WebGPU **and** forced WebGL2, Linux: WebGL2} × {`http://<LAN-IP>:8000`, HTTPS via a cloudflared quick tunnel}. The agent checks the Chrome cells on its own machine with the chrome-devtools MCP, within the limits in `03-frontend.md` §9 (D-30).
-1. Renders gpui-kit Button, Input, Select, Table/DataTable, Dialog and Notification with DESIGN.md tokens in light and dark, from same-origin fonts and icons, with **no** third-party requests (Network panel) and **no** COOP/COEP headers.
-2. Mixed Latin and Thai text: combining marks positioned correctly (`ที่ นั้น ปั๊ม`), and wrapping inside Thai words (if it does not wrap, note that the FR-FE-I18N-2 U+200B fallback will be needed). Thai IME composition and paste into an Input work.
-3. fetch (JSON) and a WebSocket stream (100 msg/s for 30 s) from GPUI tasks without UI jank. A reconnect works after the stub restarts.
-4. A click opens a URL in a new tab. File pick (hidden input) and file download (`<a download>`) work, with the FR-FE-CAP fallback applied if needed. Copying to the clipboard works on HTTPS and through the fallback on HTTP.
-5. A virtualized list of 5,000 rows scrolls at ≥ 50 fps. Idle CPU is < 5 %.
-6. Record: brotli payload (wasm + JS + fonts), cold load at 50 Mbps (DevTools throttling), first-frame time. These numbers set the FR-FE-PERF-1 budgets.
-7. Decide stable or nightly, the exact pins (gpui-kit, gpui-pre(-web), wasm-bindgen) and whether the view code compiles natively for headless tests.
-8. Write `docs/adr/0001-ui-gpui-web.md` → **Accepted**, or **Rejected** with a fallback recommendation (default: Leptos, which is still Rust→wasm, renders real DOM and is accessible). Update FR-FE-PLAT-1 and FR-FE-PERF-1 with the measured values.
-
-**Gate:** the user accepts or rejects ADR-0001. If it is rejected, the user chooses the fallback, and the docs are updated before PH1.
+**Dropped on 2026-11-29 (D-34, ADR-0003).** It only de-risked GPUI on the web. Its surviving checks moved: the browser-matrix baseline and the budget measurement to the PH1 exit, and the 5,000-row fps check to the PH2 log viewer (FR-FE-RUN-2).
 
 ### PH1 — Foundations
 
-**Scope:** the repo skeleton (`01-architecture.md` §3), `xtask` (`check`, `arch`, `build-web`, `dist`), `contracts` skeleton + snapshot tests, FR-BE-CFG-1..8, FR-FE-PLAT-1..6, FR-FE-BOOT-1/2, NFR-OBS-1, FR-FE-DS-1/2, FR-FE-CLI-1, FR-FE-CAP-4, FR-IMG-1..7, FR-CI-1..4, 7, 8, NFR-SEC-1, 3..7, NFR-MAINT-*, ADR-0002 status confirmed.
-**Exit criteria:** `cargo xtask check` passes on Linux (CI). The `ci` and `docker` workflows are green. The smoke script passes. The server serves the GPUI shell (an empty app with header and theme toggle) and `/api/v1/health`. An `edge` image exists on ghcr — pushing `main` to trigger it is a **user action**; the agent asks for it in the report.
+**Scope:** the repo skeleton (`01-architecture.md` §3), `xtask` (`check`, `arch`, `build-web`, `dist`), `contracts` skeleton + snapshot tests, FR-BE-CFG-1..8, FR-FE-PLAT-1, 2, 4..6, FR-FE-PERF-1, FR-FE-BOOT-1/2, NFR-OBS-1, FR-FE-DS-1/2, FR-FE-CLI-1, FR-FE-CAP-4, FR-IMG-1..7, FR-CI-1..4, 7, 8, NFR-SEC-1, 3..7, NFR-MAINT-*, NFR-PERF-4, NFR-COMPAT-1, ADR-0002 status confirmed.
+**Exit criteria:** `cargo xtask check` passes on Linux (CI). The `ci` and `docker` workflows are green. The smoke script passes. The server serves the React shell (an empty app with header and theme toggle) and `/api/v1/health`. An `edge` image exists on ghcr — pushing `main` to trigger it is a **user action**; the agent asks for it in the report. The shell loads with no console errors and no third-party requests in Chrome and Firefox in every cell of the browser matrix (`03-frontend.md` §1); the agent checks the Chrome cells with the chrome-devtools MCP (D-30). The brotli size report, the 50 Mbps cold-load time and idle CPU are recorded, and FR-FE-PERF-1 is confirmed or adjusted through a `D-n`.
 
 ### PH2 — Runtime and system slice (BE + FE)
 
@@ -80,13 +68,13 @@ Do not paste code, diffs, full logs or file listings into the report. Link to co
 ### PH5 — Outputs, settings, access, i18n and P1 features
 
 **Scope:** FR-BE-OUT-1/2, FR-BE-LIB-1, FR-BE-SET-2, FR-BE-AUTH-1..3, FR-BE-SAFE-1, FR-BE-NODE-8/9, FR-BE-CAT-9, FR-BE-DL-19, FR-FE-BOOT-3, FR-FE-SHELL-6, FR-FE-RUN-3, FR-FE-MOD-7, FR-FE-NOD-4, FR-FE-OUT-1/2, FR-FE-SET-3/5, FR-FE-I18N-2, FR-CI-6, NFR-PERF-5, NFR-OBS-3.
-**Exit criteria:** zip streaming starts in ≤ 1 s on a 5 GB fixture folder. With auth on: the UI, API and WS reject requests without a session, and the loopback LEG still works. The Thai locale passes the PH0 Thai checks. The E2E job is green on Chromium and Firefox.
+**Exit criteria:** zip streaming starts in ≤ 1 s on a 5 GB fixture folder. With auth on: the UI, API and WS reject requests without a session, and the loopback LEG still works. The Thai locale passes the FR-FE-I18N-2 Thai checks in Chrome and Firefox. The E2E job is green on Chromium and Firefox.
 
 ### PH6 — Hardening, acceptance, release
 
 **Scope:** NFR-SEC-9/10, NFR-COMPAT-1/3, FR-FE-A11Y-2, FR-IMG-8/9, FR-CI-9/10, README user guide (RunPod and VastAI template setup, env table, ports, security notes, accessibility statement).
 **Exit criteria:**
-1. The full browser matrix (PH0 grid) passes against the release candidate image.
+1. The full browser matrix (`03-frontend.md` §1) passes against the release candidate image.
 2. Security review findings are closed.
 3. **User-run acceptance:** on one RunPod pod (HTTPS proxy) and one VastAI instance (raw IP), boot the `edge` image, then: download one pack and one CivitAI model, install the default custom nodes through `custom_script.sh`, generate one image, download the outputs zip, and restart ComfyUI from the UI. The user pays for and starts the pods, and the agent gives a checklist.
 4. The user tags `v1.0.0` and `latest` is published.

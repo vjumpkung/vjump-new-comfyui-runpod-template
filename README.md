@@ -4,12 +4,12 @@ A CUDA 13 ComfyUI image for **RunPod** and **VastAI**, with a Rust **Resource Ma
 
 It succeeds `vjump-comfyui-runpod`, `vjumpkung-sd-ui-manager-backend` and `vjump-resource-manager-frontend`.
 
-> **Status:** requirements v1.0 (2026-11-27). Implementation starts with the PH0 GPUI-web feasibility spike.
+> **Status:** requirements v1.1 (2026-11-29). Implementation starts at PH1 (Foundations); PH0 was dropped (D-34).
 
 ## Stack
 
 - **Server:** Rust, axum, tokio. It supervises ComfyUI, aria2, the hf CLI, gdown, git, uv and cloudflared.
-- **UI:** Rust with GPUI (gpui-kit), compiled to WebAssembly. WebGPU where available, WebGL2 everywhere else. Design system: [`DESIGN.md`](DESIGN.md).
+- **UI:** React + Vite + TypeScript: TanStack Query, Zustand, a raw WebSocket, and shadcn/ui (Base UI) with Tailwind v4, styled by [`DESIGN.md`](DESIGN.md).
 - **Image:** `nvidia/cuda:13.0.3-base-ubuntu24.04`, Python 3.12, torch 2.10 cu130, built by GitHub Actions and pushed to `ghcr.io`.
 
 ## Documentation
@@ -20,7 +20,7 @@ It succeeds `vjump-comfyui-runpod`, `vjumpkung-sd-ui-manager-backend` and `vjump
 | [`docs/requirements/00-overview.md`](docs/requirements/00-overview.md) | Purpose, goals, targets, conventions |
 | [`01-architecture.md`](docs/requirements/01-architecture.md) | DDD contexts, Clean Architecture crates, dependency rule |
 | [`02-backend.md`](docs/requirements/02-backend.md) | Server requirements |
-| [`03-frontend.md`](docs/requirements/03-frontend.md) | GPUI web UI, browser matrix, design mapping |
+| [`03-frontend.md`](docs/requirements/03-frontend.md) | React web UI, browser matrix, design mapping |
 | [`04-contracts.md`](docs/requirements/04-contracts.md) | REST, WebSocket, legacy contracts, JSON schemas |
 | [`05-container.md`](docs/requirements/05-container.md) | Dockerfile, ports, env vars, `start.sh` |
 | [`06-ci-cd.md`](docs/requirements/06-ci-cd.md) | Workflows, tags, smoke and E2E tests |

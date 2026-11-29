@@ -1,10 +1,10 @@
 # AGENTS.md — vjumpkung-comfyui-runpod-template
 
-A CUDA 13 ComfyUI image for RunPod and VastAI with a Rust Resource Manager: an axum server, and a GPUI UI compiled to wasm. The specs live in `docs/requirements/` and are the source of truth.
+A CUDA 13 ComfyUI image for RunPod and VastAI with a Rust Resource Manager: an axum server, and a React + Vite + TypeScript UI. The specs live in `docs/requirements/` and are the source of truth.
 
 ## 1. Phase gate — STOP AND WAIT (highest-priority rule)
 
-Work proceeds **one phase at a time** (PH0 → PH6). The current phase is the one marked *Current* in `docs/requirements/08-phases.md` §1.
+Work proceeds **one phase at a time** (PH1 → PH6; PH0 was dropped, D-34). The current phase is the one marked *Current* in `docs/requirements/08-phases.md` §1.
 
 1. Work **only** on the current phase. Do not start, scaffold, research or "get ahead on" a later phase.
 2. When every exit criterion of the phase passes, **STOP**:
@@ -21,7 +21,7 @@ Work proceeds **one phase at a time** (PH0 → PH6). The current phase is the on
 ```markdown
 ## PHn report — <name>: DONE | BLOCKED
 **Exit criteria:** n/N passed  (list only failed or waived ones, with reasons)
-**Evidence:** `cargo xtask check` → <last line>; CI run <sha/url>; browser matrix <n/N> (PH0, PH6)
+**Evidence:** `cargo xtask check` → <last line>; CI run <sha/url>; browser matrix <n/N> (PH1, PH6)
 **Delivered:** FR-…, NFR-… (IDs only)
 **Deviations:** D-n <one line> — docs updated: <file §>
 **Commits:** <hash> <type(area): summary>
@@ -47,24 +47,24 @@ Awaiting approval to start PH(n+1).
 
 ## 4. Architecture rules (summary of `01-architecture.md`)
 
-- Allowed edges: `application→domain`; `infrastructure→application,domain`; `server→application,infrastructure,domain,contracts`; `client→contracts`; `vjump-web→client,contracts`. Everything else is forbidden, and `cargo xtask arch` enforces it.
-- `domain` depends only on `thiserror`. `domain` and `application` have no serde, Tokio, axum, reqwest, GPUI or I/O.
-- Use cases are structs with `execute()`. Ports are traits only where inversion is needed. Adapters are wired only in `server` (`main`) and in the `web` entry point.
-- Views never call HTTP directly. They use `client` stores fed by the `ApiGateway` and `EventStream` traits.
-- The server is Linux-only (`cfg(unix)` where needed). The `web/` folder is a separate cargo workspace.
+- Allowed edges: `application→domain`; `infrastructure→application,domain`; `server→application,infrastructure,domain,contracts`. Everything else is forbidden, and `cargo xtask arch` enforces it.
+- `domain` depends only on `thiserror`. `domain` and `application` have no serde, Tokio, axum, reqwest or I/O.
+- Use cases are structs with `execute()`. Ports are traits only where inversion is needed. Adapters are wired only in `server` (`main`) and in `web/src/app/main.tsx`.
+- Views never call `fetch` or `WebSocket`. They use TanStack Query hooks and Zustand stores; only `web/src/shared/api/` touches the network. ESLint enforces the import boundaries (`01-architecture.md` §4).
+- The server is Linux-only (`cfg(unix)` where needed). `web/` is a pnpm package (Node from `web/.node-version`, pnpm from `packageManager`), not a cargo crate. Use pnpm only.
 
 ## 5. Commands
 
-- **One check command:** `cargo xtask check` (fmt, clippy `-D warnings` for both workspaces, tests, arch, wasm build, coverage gates). Run it before calling any task done. It must exit 0. Run a single command only to debug a failure; that never replaces a full run. (It is available from PH1. In PH0, follow the spike instructions in `08-phases.md`.)
-- Build the UI: `cargo xtask build-web [--release]`. Image: `docker build --target runtime .` (smoke: `--target smoke`).
+- **One check command:** `cargo xtask check` (fmt, clippy `-D warnings`, tests, arch, contract-type drift and coverage gates; in `web/`: ESLint, Prettier, `tsc`, Vitest with coverage and the Vite build). Run it before calling any task done. It must exit 0. Run a single command only to debug a failure; that never replaces a full run.
+- Build the UI: `cargo xtask build-web`. TS contract types regenerate during `cargo test -p contracts`; commit them with the contract change. Image: `docker build --target runtime .` (smoke: `--target smoke`).
 - On the Windows dev host, Linux-only checks may be skipped locally. CI and Docker are authoritative.
 
 ## 6. Git
 
 - Commit **only when the user asks**, or when the user has approved a phase plan that includes committing. Push **only when the user asks**: a push to `main` builds and publishes the image.
-- Split commits by area (use the `commit-by-area` skill), in this order: `build` (root manifests, lockfiles, toolchains) → `domain` → `application` → `infrastructure` → `contracts` → `server` → `client` → `web` → `docker` → `scripts`/`xtask` → `ci` (`.github/`) → `docs` → a version bump last.
+- Split commits by area (use the `commit-by-area` skill), in this order: `build` (root manifests, lockfiles, toolchains, including `web/package.json`, `web/pnpm-lock.yaml` and `web/.node-version`) → `domain` → `application` → `infrastructure` → `contracts` → `server` → `web` → `docker` → `scripts`/`xtask` → `ci` (`.github/`) → `docs` → a version bump last.
 - Messages: `type(area): summary`, e.g. `feat(server): stream outputs zip`. `docs:`, `ci:` and `build:` take no scope.
-- Never commit secrets: `.env*`, tokens, `.claude/settings.local.json`. Never commit `target/` or `dist/`.
+- Never commit secrets: `.env*`, tokens, `.claude/settings.local.json`. Never commit `target/`, `dist/` or `node_modules/`.
 
 ## 7. Safety
 

@@ -1,6 +1,6 @@
 # ADR-0001: Browser UI in Rust with GPUI (gpui-kit) compiled to WebAssembly
 
-- Status: **Proposed**. Decided at the PH0 gate (`docs/requirements/08-phases.md`).
+- Status: **Superseded** by ADR-0003 on 2026-11-29. Never decided: PH0 was dropped (D-34).
 - Date: 2026-11-27
 - Requirements: `03-frontend.md` §1, D-1, D-19, D-29
 

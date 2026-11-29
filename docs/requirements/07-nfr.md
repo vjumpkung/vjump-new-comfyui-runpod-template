@@ -10,7 +10,7 @@
 | NFR-SEC-4 | P0 | PH1 | **Input limits.** JSON bodies ≤ 1 MiB. Remote JSON ≤ 1 MiB (index) and ≤ 2 MiB (lists). URLs from requests must be `http(s)`, ≤ 2,048 characters, with no userinfo (`MODEL_PACKS_URL` may also be `file://`, FR-BE-CAT-1). At most 100 node URLs per job and 2,000 items per import. |
 | NFR-SEC-5 | P0 | PH1 | **Loopback services.** The 8010 listener and aria2 RPC bind only to `127.0.0.1`. The aria2 secret is random (32 bytes), regenerated each start, and kept in a 0600 file. |
 | NFR-SEC-6 | P0 | PH1 | **Same-origin API.** No CORS headers. With auth on, state-changing requests require the session cookie (`SameSite=Lax`) **and** an `Origin` header that matches the host (CSRF guard). |
-| NFR-SEC-7 | P0 | PH1 | **CSP for `index.html`:** `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'`. Any relaxation needs a `D-n` with its reason. |
+| NFR-SEC-7 | P0 | PH1 | **CSP for `index.html`:** `default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'`. Any relaxation needs a `D-n` with its reason. |
 | NFR-SEC-8 | P0 | PH4 | **Arbitrary code.** Installing a custom node runs its `install.py` and requirements as root, by design (legacy). The UI warns before every install (FR-FE-NOD-1), and the API cannot run anything except the fixed git/python/uv command forms. |
 | NFR-SEC-9 | P0 | PH6 | **Documented exposure.** The README states that JupyterLab is tokenless by default (legacy), that quick tunnels are public URLs, that VastAI ports are public, and that the manager is open unless `MANAGER_AUTH_TOKEN` is set. |
 | NFR-SEC-10 | P1 | PH6 | A security review of the full diff (`/security-review` or equivalent) runs before `v1.0.0`. Findings are fixed or accepted in a `D-n`. |
@@ -22,7 +22,7 @@
 | NFR-PERF-1 | P0 | PH2 | Manager idle: < 1 % of one core, RSS < 150 MiB with 10,000 log lines and 500 jobs. |
 | NFR-PERF-2 | P0 | PH2 | p95 latency < 100 ms for every snapshot `GET` (loopback, excluding network). LEG-1 answers in ≤ 1 s, always. |
 | NFR-PERF-3 | P0 | PH3 | Download throughput is at least that of the legacy aria2 flags (`-x 8 -s 8 -k 1M`) for Direct and CivitAI. The hf CLI matches the legacy hf path. |
-| NFR-PERF-4 | P0 | PH0 | Web budgets as FR-FE-PERF-1. |
+| NFR-PERF-4 | P0 | PH1 | Web budgets as FR-FE-PERF-1. |
 | NFR-PERF-5 | P0 | PH5 | The outputs zip starts streaming in ≤ 1 s, and runs at ≥ 100 MiB/s for local disk (store mode). |
 
 ## 3. Reliability (NFR-REL)
@@ -56,17 +56,17 @@
 
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
-| NFR-MAINT-1 | P0 | PH1 | Exact versions (`=x.y.z`) for key dependencies (axum, tokio, reqwest, serde, gpui-kit, wasm-bindgen). Both `Cargo.lock` files are committed, and CI uses `--locked`. |
+| NFR-MAINT-1 | P0 | PH1 | Exact versions (`=x.y.z`) for key dependencies (axum, tokio, reqwest, serde, ts-rs; and every `web/package.json` dependency at an exact version). `Cargo.lock` and `web/pnpm-lock.yaml` are committed, and CI uses `--locked` (cargo) and `--frozen-lockfile` (pnpm). Node and pnpm are pinned (`web/.node-version`, `packageManager`). |
 | NFR-MAINT-2 | P0 | PH1 | Architecture enforcement and coverage gates as in `01-architecture.md` §8. |
 | NFR-MAINT-3 | P0 | PH1 | Every deviation from these docs is recorded as a `D-n` (in `09-traceability.md`), or as an ADR when it changes architecture, **in the same change**. |
 | NFR-MAINT-4 | P0 | PH1 | Source files stay focused, and a file over about 600 lines is split by responsibility. Public items in `domain`, `application` and `contracts` have doc comments. |
-| NFR-MAINT-5 | P0 | PH1 | Generated or derived artifacts (theme constants from DESIGN.md, Thai segmentation) are produced by `xtask` and checked for drift in CI. They are never edited by hand. |
-| NFR-MAINT-6 | P0 | PH1 | The server is Linux-only. Unix-specific code sits behind `cfg(unix)`. On the Windows dev host, `cargo xtask check` runs what it can and tells the user to run the Linux checks in CI or Docker. |
+| NFR-MAINT-5 | P0 | PH1 | Generated artifacts (TS contract types, written by ts-rs during `cargo test`) are committed, never edited by hand, and drift-checked in CI. DESIGN.md colour tokens in `globals.css` are checked by a test (FR-FE-DS-1). |
+| NFR-MAINT-6 | P0 | PH1 | The server is Linux-only. Unix-specific code sits behind `cfg(unix)`. On the Windows dev host, `cargo xtask check` runs what it can and tells the user to run the Linux checks in CI or Docker. The Windows dev host needs Node from `web/.node-version` and pnpm from `packageManager` (no corepack). |
 
 ## 7. Compatibility (NFR-COMPAT)
 
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
-| NFR-COMPAT-1 | P0 | PH0 | Browser matrix as in `03-frontend.md` §1. |
+| NFR-COMPAT-1 | P0 | PH1 | Browser matrix as in `03-frontend.md` §1. |
 | NFR-COMPAT-2 | P0 | PH2 | LEG-1..LEG-5 are unchanged (`04-contracts.md` §5, `05-container.md` §7). |
 | NFR-COMPAT-3 | P0 | PH6 | GPUs: any NVIDIA GPU whose driver supports CUDA 13. SageAttention kernels cover SM 80/86/89/120 *(reference)*. Other architectures (for example SM 90) run ComfyUI without SageAttention — this is documented, not fixed. |

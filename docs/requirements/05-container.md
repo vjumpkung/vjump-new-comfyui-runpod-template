@@ -7,8 +7,8 @@ The image replaces `D:\vjump\vjump-comfyui-runpod` *(reference)*. **Its runtime 
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
 | FR-IMG-1 | P0 | PH1 | **Name and platform:** `ghcr.io/<owner>/vjumpkung-comfyui-runpod-template`, `linux/amd64` only. **CUDA 13 only:** the runtime base is `nvidia/cuda:13.0.3-base-ubuntu24.04`. No cu12x variants or tags. |
-| FR-IMG-2 | P0 | PH1 | **Stages, in this order:** `uv` (`ghcr.io/astral-sh/uv:${UV_VERSION}`, `UV_VERSION=0.12.3`) → `rust-builder` → `runtime` (final, default target) → `smoke` (CI only, §2.3). |
-| FR-IMG-3 | P0 | PH1 | **Rust builder.** Pinned Rust image whose glibc is ≤ 2.39, for example `rust:<toolchain>-bookworm` (glibc 2.36), pinned by digest. It adds `wasm32-unknown-unknown`, the `wasm-bindgen-cli` version that matches `web/Cargo.lock`, and a pinned binaryen `wasm-opt`. Dependency layers are cached with `cargo-chef`. It builds `vjump-manager` (release, `--locked`) and `cargo xtask build-web --release`. Build args `IMAGE_TAG` and `GIT_COMMIT` are compiled in. |
+| FR-IMG-2 | P0 | PH1 | **Stages, in this order:** `uv` (`ghcr.io/astral-sh/uv:${UV_VERSION}`, `UV_VERSION=0.12.3`) → `web-builder` → `rust-builder` → `runtime` (final, default target) → `smoke` (CI only, §2.3). `web-builder` uses `node:<web/.node-version>-slim` pinned by digest, installs pnpm with `npm install -g pnpm@<packageManager version>`, then runs `pnpm install --frozen-lockfile` and `pnpm build` in `web/`. |
+| FR-IMG-3 | P0 | PH1 | **Rust builder.** Pinned Rust image whose glibc is ≤ 2.39, for example `rust:<toolchain>-bookworm` (glibc 2.36), pinned by digest. Dependency layers are cached with `cargo-chef`. It builds `vjump-manager` (release, `--locked`) only. Build args `IMAGE_TAG` and `GIT_COMMIT` are compiled in. |
 | FR-IMG-4 | P0 | PH1 | **Runtime layer order.** Heavy, rarely-changing layers come first, so a code change only re-pushes the last layers: (1) tz + apt (+ `tini`) → (2) cloudflared → (3) uv Python + venv → (4) nginx config → (5) ComfyUI + ComfyUI-Manager clones → (6) **the Python RUN** (§2.2) → (7) ComfyUI config files → (8) `docker/` scripts → (9) the manager binary, web dist and bundled resources. |
 | FR-IMG-5 | P0 | PH1 | **SageAttention wheel.** Copied from the legacy repo into `docker/wheels/` and tracked as a plain git file (not LFS), with `docker/wheels/SHA256SUMS`. It is bind-mounted at build time (it never enters a layer) and verified with `sha256sum -c` before install. SHA-256: `4cf098c465343258d8cf3d52dda591fe02a7aa3665fadd13865cc8830e06c719` *(observed 2026-11-27)*. The legacy copy exists only on the legacy repo's `feat/cu130-break` branch, which is why it is copied (D-12). |
 | FR-IMG-6 | P0 | PH1 | **Entrypoint.** `ENTRYPOINT ["/usr/bin/tini", "-g", "--"]`, `CMD ["/bin/bash", "start.sh"]`, `WORKDIR /notebooks`, `EXPOSE 8188 8888 3001 8000`. |
@@ -40,7 +40,7 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 # COPY docker/{start.sh,gpu_info.sh,start_process.sh,stop_process.sh} -> /notebooks/
 # COPY docker/scripts/gdown_driver.py -> /opt/vjump-manager/scripts/
 # COPY --from=rust-builder vjump-manager -> /opt/vjump-manager/bin/ (+ symlink /usr/local/bin/vjump-manager)
-# COPY --from=rust-builder web dist -> /opt/vjump-manager/web/
+# COPY --from=web-builder web/dist -> /opt/vjump-manager/web/
 ```
 
 ### 2.2 Python dependencies (verbatim from the legacy Dockerfile, lines 67–103)
@@ -161,4 +161,4 @@ The remote script (owner's repo, fetched at every boot) MUST keep working **unmo
 ## 8. Platform notes (documented in the README in PH6)
 
 - **RunPod template.** Image `ghcr.io/<owner>/vjumpkung-comfyui-runpod-template:latest`. Volume mount path `/notebooks/my-runpod-volume`. HTTP ports `8000, 8188, 8888, 3001`, and TCP `22` if SSH is wanted. Container disk ≥ image size + 20 GB *(to validate PH6)*. Secrets go in through `{{ RUNPOD_SECRET_* }}` env values.
-- **VastAI.** Port mappings `-p 8000:8000 -p 8188:8188 -p 8888:8888 -p 3001:3001`, volume at `/notebooks/my-runpod-volume`. Use the launch mode that runs the image ENTRYPOINT/CMD, so `start.sh` runs *(to validate PH6)*. For launch modes that replace the entrypoint, set the on-start command to `bash /notebooks/start.sh &` *(to validate)*. **Recommend** `MANAGER_AUTH_TOKEN`, and the tunnel URL for HTTPS (and with it WebGPU), because raw-IP ports are public.
+- **VastAI.** Port mappings `-p 8000:8000 -p 8188:8188 -p 8888:8888 -p 3001:3001`, volume at `/notebooks/my-runpod-volume`. Use the launch mode that runs the image ENTRYPOINT/CMD, so `start.sh` runs *(to validate PH6)*. For launch modes that replace the entrypoint, set the on-start command to `bash /notebooks/start.sh &` *(to validate)*. **Recommend** `MANAGER_AUTH_TOKEN`, and the tunnel URL for HTTPS, because raw-IP ports are public.

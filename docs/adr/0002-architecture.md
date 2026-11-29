@@ -1,6 +1,6 @@
 # ADR-0002: Clean Architecture + DDD, Rust adaptation with a browser client layer
 
-- Status: **Accepted** (owner mandate: "all of design should be in Domain Driven Design and Clean Architecture"). Confirmed again at PH1.
+- Status: **Accepted** (owner mandate: "all of design should be in Domain Driven Design and Clean Architecture"). Confirmed again at PH1. **Amended by ADR-0003 (2026-11-29):** the `client` and `web/` bullets, the client coverage gate and the two-lockfile consequence are replaced; see ADR-0003 §Changes to ADR-0002.
 - Date: 2026-11-27
 - Requirements: `01-architecture.md` (normative)
 

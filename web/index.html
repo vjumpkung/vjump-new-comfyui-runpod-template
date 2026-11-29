@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Resource Manager</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!--
+      Boot shell (FR-FE-BOOT-1/2): plain DOM in DESIGN.md colours. The values below repeat
+      DESIGN.md light/dark colours because this file loads before the app stylesheet. It
+      styles the loading state and the failure panels that public/boot.js shows, and stops
+      applying once the app sets data-app-mounted on <html>. No inline script: the CSP
+      allows inline styles only (NFR-SEC-7).
+    -->
+    <style>
+      :root {
+        --boot-bg: #e0e5ec;
+        --boot-fg: #2a313a;
+        --boot-muted: #4b5562;
+        --boot-card: #edf1f5;
+        --boot-hover: #d2d8e0;
+        --boot-border: #b6bfc9;
+        --boot-outline: #6f7a87;
+        --boot-ring: #a3237e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --boot-bg: #2a313a;
+          --boot-fg: #e0e5ec;
+          --boot-muted: #b8c0c9;
+          --boot-card: #343d48;
+          --boot-hover: #3b4652;
+          --boot-border: #4a5563;
+          --boot-outline: #808d9c;
+          --boot-ring: #ff9fed;
+        }
+      }
+      :root.dark {
+        --boot-bg: #2a313a;
+        --boot-fg: #e0e5ec;
+        --boot-muted: #b8c0c9;
+        --boot-card: #343d48;
+        --boot-hover: #3b4652;
+        --boot-border: #4a5563;
+        --boot-outline: #808d9c;
+        --boot-ring: #ff9fed;
+      }
+      html:not([data-app-mounted]) {
+        background: var(--boot-bg);
+        color: var(--boot-fg);
+      }
+      html:not([data-app-mounted]) body {
+        margin: 0;
+        font:
+          400 0.9375rem/1.65 ui-sans-serif,
+          system-ui,
+          sans-serif;
+      }
+      .rm-boot {
+        box-sizing: border-box;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        text-align: center;
+      }
+      .rm-boot p {
+        margin: 0;
+        color: var(--boot-muted);
+      }
+      .rm-spinner {
+        width: 28px;
+        height: 28px;
+        box-sizing: border-box;
+        border: 2px solid var(--boot-border);
+        border-top-color: var(--boot-ring);
+        border-radius: 9999px;
+        animation: rm-spin 800ms linear infinite;
+      }
+      @keyframes rm-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .rm-spinner {
+          animation: none;
+        }
+      }
+      .rm-panel {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 28rem;
+        margin: 0 auto;
+        padding: 24px;
+        text-align: left;
+        background: var(--boot-card);
+        border: 1px solid var(--boot-border);
+        border-radius: 0.875rem;
+      }
+      .rm-panel__title {
+        margin: 0 0 8px;
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+      .rm-panel__text {
+        margin: 0 0 20px;
+        color: var(--boot-muted);
+      }
+      .rm-panel__links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .rm-panel__link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+        box-sizing: border-box;
+        padding: 0 16px;
+        color: var(--boot-fg);
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-decoration: none;
+        background: var(--boot-card);
+        border: 1px solid var(--boot-outline);
+        border-radius: 9999px;
+      }
+      .rm-panel__link:hover {
+        background: var(--boot-hover);
+      }
+      .rm-panel__link:focus-visible {
+        outline: 2px solid var(--boot-ring);
+        outline-offset: 2px;
+      }
+    </style>
+    <noscript>
+      <style>
+        .rm-spinner,
+        .rm-loading {
+          display: none;
+        }
+      </style>
+    </noscript>
+    <script src="/boot.js"></script>
+    <script type="module" src="/src/app/main.tsx"></script>
+  </head>
+  <body>
+    <div id="root">
+      <div class="rm-boot" role="status">
+        <div class="rm-spinner" aria-hidden="true"></div>
+        <p class="rm-loading">Loading Resource Manager…</p>
+        <noscript>
+          <p>Resource Manager needs JavaScript. Turn it on in your browser, then reload.</p>
+        </noscript>
+      </div>
+    </div>
+  </body>
+</html>

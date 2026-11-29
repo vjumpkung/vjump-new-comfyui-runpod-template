@@ -1,0 +1,329 @@
+@import 'tailwindcss' source('..');
+
+/* Fonts (FR-FE-DS-2): woff2 files only, served same-origin, never inlined. The @fontsource
+   CSS is not imported because it also references .woff fallbacks. Latin subsets for Jakarta
+   and Geist Mono; Kanit is limited to Thai so it never replaces Latin glyphs. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-500-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/geist-mono/files/geist-mono-latin-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@fontsource/geist-mono/files/geist-mono-latin-500-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/kanit/files/kanit-thai-400-normal.woff2') format('woff2');
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@fontsource/kanit/files/kanit-thai-500-normal.woff2') format('woff2');
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/kanit/files/kanit-thai-600-normal.woff2') format('woff2');
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/kanit/files/kanit-thai-700-normal.woff2') format('woff2');
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ink: var(--ink);
+  --color-pink-ink: var(--pink-ink);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-brand-cyan: var(--brand-cyan);
+  --color-brand-pink: var(--brand-pink);
+  --color-marker-yellow: var(--marker-yellow);
+  --color-marker-cyan: var(--marker-cyan);
+  --color-marker-pink: var(--marker-pink);
+  --color-note-bg: var(--note-bg);
+  --color-code-bg: var(--code-bg);
+  --color-code-fg: var(--code-fg);
+
+  --font-sans: var(--font-jakarta), var(--font-kanit), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), var(--font-kanit), ui-monospace, monospace;
+  --font-heading: var(--font-sans);
+
+  --radius-xs: 0.25rem;
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+/* Type roles from DESIGN.md frontmatter, used as written: text-<role> utilities. */
+@theme {
+  --text-display: clamp(2.25rem, 1.4rem + 3.4vw, 3.75rem);
+  --text-display--line-height: 1.2;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 700;
+  --text-headline: clamp(1.875rem, 1.4rem + 1.9vw, 2.625rem);
+  --text-headline--line-height: 1.25;
+  --text-headline--letter-spacing: -0.02em;
+  --text-headline--font-weight: 700;
+  --text-section-title: 1.5rem;
+  --text-section-title--line-height: 1.35;
+  --text-section-title--letter-spacing: -0.01em;
+  --text-section-title--font-weight: 700;
+  --text-feature-title: 1.625rem;
+  --text-feature-title--line-height: 1.3;
+  --text-feature-title--font-weight: 700;
+  --text-list-title: 1.25rem;
+  --text-list-title--line-height: 1.4;
+  --text-list-title--font-weight: 700;
+  --text-row-title: 1rem;
+  --text-row-title--line-height: 1.45;
+  --text-row-title--font-weight: 600;
+  --text-prose-h1: 1.75rem;
+  --text-prose-h1--line-height: 1.3;
+  --text-prose-h1--letter-spacing: -0.01em;
+  --text-prose-h1--font-weight: 700;
+  --text-prose-h2: 1.5rem;
+  --text-prose-h2--line-height: 1.4;
+  --text-prose-h2--letter-spacing: -0.01em;
+  --text-prose-h2--font-weight: 700;
+  --text-prose-h3: 1.1875rem;
+  --text-prose-h3--line-height: 1.45;
+  --text-prose-h3--font-weight: 600;
+  --text-lede: 1.125rem;
+  --text-lede--line-height: 1.5556;
+  --text-lede--font-weight: 400;
+  --text-body-prose: 1rem;
+  --text-body-prose--line-height: 1.85;
+  --text-body-prose--font-weight: 400;
+  --text-body-list: 1rem;
+  --text-body-list--line-height: 1.8;
+  --text-body-list--font-weight: 400;
+  --text-body-ui: 0.9375rem;
+  --text-body-ui--line-height: 1.65;
+  --text-body-ui--font-weight: 400;
+  --text-nav: 0.9375rem;
+  --text-nav--line-height: 1.5;
+  --text-nav--font-weight: 500;
+  --text-control: 0.875rem;
+  --text-control--line-height: 1.4286;
+  --text-control--font-weight: 500;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.5;
+  --text-label--font-weight: 500;
+  --text-tag: 0.75rem;
+  --text-tag--line-height: 1.3333;
+  --text-tag--letter-spacing: 0.05em;
+  --text-tag--font-weight: 600;
+  --text-code-block: 0.8125rem;
+  --text-code-block--line-height: 1.7;
+  --text-code-block--font-weight: 400;
+  --text-code-inline: 0.875em;
+  --text-code-inline--font-weight: 500;
+}
+
+/* Generated-once from DESIGN.md frontmatter; design-tokens.test.ts keeps it in sync. */
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --font-jakarta: 'Plus Jakarta Sans';
+  --font-kanit: 'Kanit';
+  --font-geist-mono: 'Geist Mono';
+  --background: #e0e5ec;
+  --foreground: #2a313a;
+  --card: #edf1f5;
+  --card-foreground: #2a313a;
+  --popover: #f4f6f9;
+  --popover-foreground: #2a313a;
+  --primary: #fff89c;
+  --primary-foreground: #2a313a;
+  --secondary: #9ffaff;
+  --secondary-foreground: #2a313a;
+  --accent: #ff9fed;
+  --accent-foreground: #2a313a;
+  --muted: #d2d8e0;
+  --muted-foreground: #4b5562;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: #b6bfc9;
+  --input: #6f7a87;
+  --ring: #a3237e;
+  --ink: #2a313a;
+  --pink-ink: #a3237e;
+  --brand-yellow: #fff89c;
+  --brand-cyan: #9ffaff;
+  --brand-pink: #ff9fed;
+  --marker-yellow: #fff89c;
+  --marker-cyan: #9ffaff;
+  --marker-pink: #ff9fed;
+  --note-bg: color-mix(in srgb, #ff9fed 22%, #edf1f5);
+  --code-bg: #2a313a;
+  --code-fg: #e0e5ec;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #2a313a;
+  --foreground: #e0e5ec;
+  --card: #343d48;
+  --card-foreground: #e0e5ec;
+  --popover: #343d48;
+  --popover-foreground: #e0e5ec;
+  --muted: #3b4652;
+  --muted-foreground: #b8c0c9;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: #4a5563;
+  --input: #808d9c;
+  --ring: #ff9fed;
+  --pink-ink: #ff9fed;
+  --note-bg: color-mix(in srgb, #ff9fed 12%, #2a313a);
+  --code-bg: #1f252c;
+}
+
+/* Global base rules (DESIGN.md, Adopting This System, step 5). */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    scrollbar-color: var(--border) transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+  }
+  input,
+  textarea {
+    caret-color: var(--ring);
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  blockquote {
+    text-wrap: pretty;
+  }
+  time,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+}
+
+/* The one focus indicator. Unlayered so it beats the `outline-none` utility. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Theme switch: transitions are disabled during the swap, so the page changes at once. */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}

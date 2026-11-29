@@ -177,12 +177,17 @@ import signal
 import sys
 import time
 
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, _format, *_args):
+        # An unprivileged test runner cannot open /proc/1/fd/1 for the log pipe.
+        pass
+
 def stop(_signal, _frame):
     time.sleep(0.4)
     sys.exit(0)
 
 signal.signal(signal.SIGTERM, stop)
-ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), SimpleHTTPRequestHandler).serve_forever()
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), QuietHandler).serve_forever()
 "#,
     )
     .unwrap();

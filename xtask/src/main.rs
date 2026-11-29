@@ -5,11 +5,13 @@
 //! * `arch`      the dependency-rule check on `cargo metadata`
 //! * `build-web` install and build the pnpm package in `web/`
 //! * `dist`      stage the release layout in `dist/opt/vjump-manager`
+//! * `release-notes` print the draft release notes for a stable tag from RELEASE_* env (FR-CI-10)
 
 mod arch;
 mod check;
 mod dist;
 mod proc;
+mod release_notes;
 mod web;
 
 use std::{
@@ -17,7 +19,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "usage: cargo xtask <check|arch|build-web|dist>";
+const USAGE: &str = "usage: cargo xtask <check|arch|build-web|dist|release-notes>";
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
@@ -32,6 +34,7 @@ fn main() -> ExitCode {
         Some("arch") => arch::run(&root),
         Some("build-web") => web::build(&root),
         Some("dist") => dist::run(&root),
+        Some("release-notes") => release_notes::run(&root),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);

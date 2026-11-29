@@ -9,12 +9,12 @@ The image replaces `D:\vjump\vjump-comfyui-runpod` *(reference)*. **Its runtime 
 | FR-IMG-1 | P0 | PH1 | **Name and platform:** `ghcr.io/<owner>/vjumpkung-comfyui-runpod-template`, `linux/amd64` only. **CUDA 13 only:** the runtime base is `nvidia/cuda:13.0.3-base-ubuntu24.04`. No cu12x variants or tags. |
 | FR-IMG-2 | P0 | PH1 | **Stages, in this order:** `uv` (`ghcr.io/astral-sh/uv:${UV_VERSION}`, `UV_VERSION=0.12.3`) → `web-builder` → `rust-chef` → `rust-planner` → `rust-builder` (the three cargo-chef stages, D-38) → `runtime` (the shipped image) → `smoke` (CI only, §2.3). `smoke` is the last stage, so every build passes `--target` explicitly (D-38). `web-builder` uses `node:<web/.node-version>-slim` pinned by digest, installs pnpm with `npm install -g pnpm@<packageManager version>`, then runs `pnpm install --frozen-lockfile` and `pnpm build` in `web/`. |
 | FR-IMG-3 | P0 | PH1 | **Rust builder.** Pinned Rust image whose glibc is ≤ 2.39, for example `rust:<toolchain>-bookworm` (glibc 2.36), pinned by digest. Dependency layers are cached with `cargo-chef`. It builds `vjump-manager` (release, `--locked`) only. Build args `IMAGE_TAG` and `GIT_COMMIT` are compiled in. |
-| FR-IMG-4 | P0 | PH1 | **Runtime layer order.** Heavy, rarely-changing layers come first, so a code change only re-pushes the last layers: (1) tz + apt (+ `tini`) → (2) cloudflared → (3) uv Python + venv → (4) nginx config → (5) ComfyUI + ComfyUI-Manager clones → (6) **the Python RUN** (§2.2) → (7) ComfyUI config files → (8) `docker/` scripts → (9) the manager binary, web dist and bundled resources. |
+| FR-IMG-4 | P0 | PH1 | **Runtime layer order.** Heavy, rarely-changing layers come first, so a code change only re-pushes the last layers (while the upstream inputs of FR-IMG-8 are unchanged, D-51): (1) tz + apt (+ `tini`) → (2) cloudflared → (3) uv Python + venv → (4) nginx config → (5) ComfyUI + ComfyUI-Manager clones → (6) **the Python RUN** (§2.2) → (7) ComfyUI config files → (8) `docker/` scripts → (9) the manager binary, web dist and bundled resources. |
 | FR-IMG-5 | P0 | PH1 | **SageAttention wheel.** Copied from the legacy repo into `docker/wheels/` and tracked as a plain git file (not LFS), with `docker/wheels/SHA256SUMS`. It is bind-mounted at build time (it never enters a layer) and verified with `sha256sum -c` before install. SHA-256: `4cf098c465343258d8cf3d52dda591fe02a7aa3665fadd13865cc8830e06c719` *(observed 2026-11-27)*. The legacy copy exists only on the legacy repo's `feat/cu130-break` branch, which is why it is copied (D-12). |
 | FR-IMG-6 | P0 | PH1 | **Entrypoint.** `ENTRYPOINT ["/usr/bin/tini", "-g", "--"]`, `CMD ["/bin/bash", "start.sh"]`, `WORKDIR /notebooks`, `EXPOSE 8188 8888 3001 8000`. |
 | FR-IMG-7 | P0 | PH1 | **Build-time checks** (the build fails if any fails): `python --version` is 3.12.x; `uv pip list` shows `torch==2.10.0`; `hf version` runs — if it does not, add `huggingface_hub[hf_xet]` to the Python RUN and record a `D-n` (*to validate*: hf may only be present transitively); `aria2c --version`; `git --version`; `vjump-manager --version`; `test -f /opt/vjump-manager/web/index.html`. |
-| FR-IMG-8 | P1 | PH6 | Pin the floating inputs through build args, keeping the defaults equal to the legacy behaviour: `COMFYUI_REF` (default: default branch HEAD), `COMFYUI_MANAGER_REF`, `CLOUDFLARED_VERSION` (default `latest`). Write the resolved commit hashes into an image label. |
-| FR-IMG-9 | P1 | PH6 | Record the image size per release in the release notes, to set the RunPod container-disk recommendation (§8). |
+| FR-IMG-8 | P1 | PH6 | Pin the floating inputs through build args, keeping the defaults equal to the legacy behaviour: `COMFYUI_REF` (default: default branch HEAD), `COMFYUI_MANAGER_REF`, `CLOUDFLARED_VERSION` (default `latest`). Write the resolved commit hashes into an image label. **Implemented (D-51):** the clone layer runs `docker/clone_at_ref.sh <url> <dir> <ref>`, bind-mounted at build time and never in a layer. An empty ref is the legacy `git clone --depth=1`. A ref is fetched alone at depth 1 and checked out on the default branch, which tracks `origin`, so `git pull --ff-only` keeps working. A `CLOUDFLARED_VERSION` other than `latest` downloads `releases/download/<version>/cloudflared-linux-amd64.deb`, and the build checks `cloudflared --version`. The labels `io.github.vjumpkung.comfyui.commit`, `io.github.vjumpkung.comfyui-manager.commit` and `io.github.vjumpkung.cloudflared.version` hold the three build args, so a local default build records empty / `latest`. CI resolves all three on every build except PRs (FR-CI-4). |
+| FR-IMG-9 | P1 | PH6 | Record the image size per release in the release notes, to set the RunPod container-disk recommendation (§8). The notes list the compressed size (the sum of the amd64 layer sizes) and the uncompressed size (the size Docker reports after a pull). The RunPod disk value derives from the uncompressed size: `ceil(GB) + 20` (D-52). |
 
 ## 2. Dockerfile content
 
@@ -31,10 +31,12 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 # apt (legacy list + tini):
 #   aria2 bash build-essential ca-certificates curl ffmpeg git git-lfs libgl1 nginx wget tini
 #   then: rm -rf /var/lib/apt/lists/* ; mkdir -p /notebooks/program /notebooks/ui
-# cloudflared: legacy .deb download via aria2c + dpkg -i (latest; FR-IMG-8 adds an ARG later)
+# cloudflared: .deb download via aria2c + dpkg -i; ARG CLOUDFLARED_VERSION=latest (latest URL, else
+#   releases/download/<version>/, then a `cloudflared --version` check; FR-IMG-8)
 # uv python install ${PYTHON_VERSION}; uv venv /opt/venv; symlink /usr/bin/python and python3 (legacy lines 47-53)
 # nginx: docker/nginx_comfyui_conf.conf -> sites-available + sites-enabled symlink (3001 -> 8188, /ws upgrade, 1G body)
-# git clone --depth=1 ComfyUI -> /notebooks/ComfyUI ; ComfyUI-Manager -> custom_nodes/ComfyUI-Manager
+# ARG COMFYUI_REF= COMFYUI_MANAGER_REF= (empty = default branch HEAD, legacy); bind-mount docker/clone_at_ref.sh, then
+#   clone_at_ref.sh <url> <dir> <ref> for ComfyUI -> /notebooks/ComfyUI and ComfyUI-Manager -> custom_nodes/ComfyUI-Manager (FR-IMG-8)
 #   (the legacy third clone of vjumpkung-sd-ui-manager-backend is REMOVED)
 # Python RUN: §2.2, verbatim
 # COPY docker/config.ini -> ComfyUI/user/__manager__/config.ini
@@ -43,6 +45,9 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 # COPY docker/scripts/gdown_driver.py -> /opt/vjump-manager/scripts/
 # COPY --from=rust-builder vjump-manager -> /opt/vjump-manager/bin/ (+ symlink /usr/local/bin/vjump-manager)
 # COPY --from=web-builder web/dist -> /opt/vjump-manager/web/
+# ENTRYPOINT / CMD (FR-IMG-6), then last, so a label change never busts a layer (FR-IMG-8):
+LABEL io.github.vjumpkung.comfyui.commit="${COMFYUI_REF}" io.github.vjumpkung.comfyui-manager.commit="${COMFYUI_MANAGER_REF}" \
+      io.github.vjumpkung.cloudflared.version="${CLOUDFLARED_VERSION}"
 ```
 
 ### 2.2 Python dependencies (verbatim from the legacy Dockerfile, lines 67–103)
@@ -164,5 +169,5 @@ The remote script (owner's repo, fetched at every boot) MUST keep working **unmo
 
 ## 8. Platform notes (documented in the README in PH6)
 
-- **RunPod template.** Image `ghcr.io/<owner>/vjumpkung-comfyui-runpod-template:latest`. Volume mount path `/notebooks/my-runpod-volume`. HTTP ports `8000, 8188, 8888, 3001`, and TCP `22` if SSH is wanted. Container disk ≥ image size + 20 GB *(to validate PH6)*. Secrets go in through `{{ RUNPOD_SECRET_* }}` env values.
+- **RunPod template.** Image `ghcr.io/<owner>/vjumpkung-comfyui-runpod-template:latest`. Volume mount path `/notebooks/my-runpod-volume`. HTTP ports `8000, 8188, 8888, 3001`, and TCP `22` if SSH is wanted. Container disk ≥ image size + 20 GB: **32 GB** for v1.0.0 (uncompressed image 11.36 GB, measured on the RC; each release's notes recompute it, FR-IMG-9). Secrets go in through `{{ RUNPOD_SECRET_* }}` env values.
 - **VastAI.** Port mappings `-p 8000:8000 -p 8188:8188 -p 8888:8888 -p 3001:3001`, volume at `/notebooks/my-runpod-volume`. Use the launch mode that runs the image ENTRYPOINT/CMD, so `start.sh` runs *(to validate PH6)*. For launch modes that replace the entrypoint, set the on-start command to `bash /notebooks/start.sh &` *(to validate)*. **Recommend** `MANAGER_AUTH_TOKEN`, and the tunnel URL for HTTPS, because raw-IP ports are public.

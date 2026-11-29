@@ -9,8 +9,8 @@
 | PH2 | Runtime and system slice | Approved | 2026-11-29 |
 | PH3 | Downloads and catalog slice | Approved | 2026-11-29 |
 | PH4 | Custom nodes slice | Approved | 2026-11-29 |
-| PH5 | Outputs, settings, access, i18n, P1 features | **Awaiting approval** | — |
-| PH6 | Hardening, acceptance, release | Blocked | — |
+| PH5 | Outputs, settings, access, i18n, P1 features | Approved | 2026-11-29 |
+| PH6 | Hardening, acceptance, release | **Current — in progress** | — |
 
 Statuses: `Current — not started`, `Current — in progress`, `Awaiting approval`, `Approved`, `Blocked`, `Dropped` (a phase removed by a `D-n`). The agent sets `Awaiting approval` when it reports. Only after the user's explicit approval does it set `Approved` with the date, and the next phase to `Current — not started`.
 
@@ -119,6 +119,37 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
 2. Security review findings are closed.
 3. **User-run acceptance:** on one RunPod pod (HTTPS proxy) and one VastAI instance (raw IP), boot the `edge` image, then: download one pack and one CivitAI model, install the default custom nodes through `custom_script.sh`, generate one image, download the outputs zip, and restart ComfyUI from the UI. The user pays for and starts the pods, and the agent gives a checklist.
 4. The user tags `v1.0.0` and `latest` is published.
+
+**Local verification (2026-11-29).**
+
+- **Release candidate.** `docker build --target runtime` of this branch used the inputs CI resolves: ComfyUI `892d255e`, ComfyUI-Manager `055b9cd9`, cloudflared 2026.11.2. The labels matched those inputs. Both checkouts sat at those commits and tracked `origin`. The manager reported 1.0.0. The image measured 11.36 GB uncompressed (overlay2), so the RunPod container disk is 32 GB.
+- **Exit criterion 1.** All eight matrix cells passed, each on the current and the previous stable version (16 runs). The browsers were Chrome 158.0.8127.88, Chrome for Testing 157.0.8103.78, Firefox 161.0 and Firefox 160.0.1, on Windows 11 and Ubuntu 24.04 (container). The origins were `http://<LAN-IP>:8000` with auth off, and a cloudflared quick tunnel with auth on and a login. Every run visited all six pages, toggled the theme and loaded `/safe`. Every run had zero console errors and only same-origin requests. The chrome-devtools MCP confirmed the Windows Chrome LAN cell (D-30).
+- **NFR-COMPAT-3.** On an RTX 3060 (SM 86, driver 610.88), ComfyUI 0.46.0 reached `running` and SageAttention imported. torch 2.10.0+cu130 lists sm_75, sm_80, sm_86, sm_90, sm_100 and sm_120.
+- **Exit criterion 2 (NFR-SEC-10).** The review covered the full codebase (`f28a0d6` to the working tree) in four slices with the `/security-review` method: server, core and infrastructure, container and CI, and web. It found nothing at confidence 7 or above, so there is nothing to fix or accept. `pnpm audit --prod` and `cargo deny` were clean.
+  - Below-threshold hardening notes: `.dockerignore` now excludes `**/.env*`. Third-party wheels and the cloudflared `.deb` are not hash-checked, and two base images are tag-pinned. The `docker` job holds `packages: write` on same-repo PRs. Logout does not revoke sessions. Child processes inherit the manager's environment (NFR-SEC-8).
+- **Checks.** `cargo xtask check` passed 13 steps on Windows. ShellCheck was skipped there, but the six `docker/` scripts passed ShellCheck in a container. actionlint was clean. `cargo xtask release-notes` rendered from real values. The `release` job runs only on a real tag.
+- **Criteria 3 and 4** are user actions (checklist below).
+
+**User-run acceptance checklist (exit criterion 3).** The user pays for and starts the pods. The agent does not.
+
+- **First, the user's actions.** Merge PRs #1–#3 and the PH6 PR into `main` and push. That builds and publishes `edge`.
+- **RunPod (HTTPS proxy), default settings (auth off).**
+  - Create the template from the README and boot `edge`.
+  - Open the manager through the proxy URL with DevTools set to 50 Mbps, and note the cold-load time (FR-FE-PERF-1).
+  - Download one model pack and one CivitAI model (with `CIVITAI_TOKEN`).
+  - Confirm that `custom_script.sh` installs the default custom nodes and prints its final `COMPLETED` status in the log.
+  - Generate one image in ComfyUI, then download the outputs zip.
+  - Restart ComfyUI from the UI.
+  - Leave the manager tab open and idle for 10 minutes through the proxy. Confirm that the live log and WebSocket stay connected or reconnect (`09-traceability.md` §3).
+- **VastAI (raw IP).**
+  - Set `MANAGER_AUTH_TOKEN`.
+  - Note which launch mode ran `start.sh`, and whether the on-start fallback `bash /notebooks/start.sh &` was needed.
+  - Run `env | grep -E '^(PUBLIC_IPADDR|VAST_|CONTAINER_ID)'` and report the names, not the values.
+  - Confirm that the exposure banner appears when auth is off, or the login page when it is on.
+  - Open the port 8000 tunnel URL (HTTPS).
+  - Repeat the same workflow steps as on RunPod.
+- **Report back.** Pass or fail for each step, the timings, and env names only. Never send tokens.
+- **After acceptance (criterion 4).** The user tags `v1.0.0` and pushes the tag. The agent then checks the `edge` and `1.0.0` image labels and the draft release without changing them (`docker buildx imagetools inspect`, `gh release view`). The user publishes the draft.
 
 ## 5. Definition of done (every phase)
 

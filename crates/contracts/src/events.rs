@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::v1::{
-    CatalogUpdated, DiskInfo, DownloadJob, DownloadProgress, DownloadRemoved, GpuInfo, LogLine,
-    RuntimeStatus, TokenRequired, TorchProbe,
+    CatalogUpdated, DependencyMethod, DiskInfo, DownloadJob, DownloadProgress, DownloadRemoved,
+    GpuInfo, LogLine, NodeItemStatus, NodeJobStatus, RuntimeStatus, TokenRequired, TorchProbe,
 };
 
 /// Event payloads sent over the v1 WebSocket.
@@ -41,6 +41,15 @@ pub enum WsEvent {
     /// A download requires a provider credential.
     #[serde(rename = "token.required")]
     TokenRequired(TokenRequired),
+    /// A custom-node job changed state.
+    #[serde(rename = "node.job")]
+    NodeJob(NodeJobEvent),
+    /// A custom-node job item changed state.
+    #[serde(rename = "node.item")]
+    NodeItem(NodeItemEvent),
+    /// A custom-node install log line.
+    #[serde(rename = "node.log")]
+    NodeLog(NodeLogEvent),
 }
 
 /// One WebSocket frame with a per-session cursor.
@@ -129,4 +138,47 @@ pub enum TunnelState {
     Up,
     /// The tunnel is unavailable.
     Down,
+}
+
+/// A custom-node job changed state.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, TS)]
+pub struct NodeJobEvent {
+    /// Job ID.
+    pub job_id: String,
+    /// Current job state.
+    pub status: NodeJobStatus,
+    /// Human-readable English status text.
+    pub message: String,
+    /// Whether ComfyUI was restarted at the end of the job.
+    pub restarted: bool,
+}
+
+/// A custom-node job item changed state.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, TS)]
+pub struct NodeItemEvent {
+    /// Job ID.
+    pub job_id: String,
+    /// Position in the submitted list.
+    pub index: u32,
+    /// Submitted repository URL.
+    pub url: String,
+    /// Repository folder name, or null when the URL is invalid.
+    pub repository: Option<String>,
+    /// Current item state.
+    pub status: NodeItemStatus,
+    /// Dependency handling, or null until the item is installed.
+    pub dependency_method: Option<DependencyMethod>,
+    /// Human-readable English status text.
+    pub message: String,
+}
+
+/// One install log line of a custom-node job item.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, TS)]
+pub struct NodeLogEvent {
+    /// Job ID.
+    pub job_id: String,
+    /// Position of the item in the job.
+    pub index: u32,
+    /// Redacted output line.
+    pub line: String,
 }

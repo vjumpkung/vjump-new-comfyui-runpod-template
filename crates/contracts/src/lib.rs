@@ -9,6 +9,7 @@
 mod acquisition;
 mod catalog;
 mod events;
+mod nodes;
 mod runtime;
 mod system;
 
@@ -17,7 +18,7 @@ pub mod v1 {
     use serde::{Deserialize, Serialize};
     use ts_rs::TS;
 
-    pub use crate::{acquisition::*, catalog::*, events::*, runtime::*, system::*};
+    pub use crate::{acquisition::*, catalog::*, events::*, nodes::*, runtime::*, system::*};
 
     /// Liveness status reported by `GET /api/v1/health`.
     ///
@@ -92,5 +93,19 @@ pub mod legacy {
         pub status: String,
         /// Legacy acknowledgment message.
         pub message: String,
+    }
+
+    /// Body of LEG-2 `POST /api/install_custom_node`. Frozen shape.
+    ///
+    /// Exactly one of `urls` and `url` is expected. The server checks that itself so it can
+    /// answer with the legacy `{"detail": ...}` error shape.
+    #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+    pub struct InstallCustomNodeRequest {
+        /// Repository URLs, 1 to 100.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub urls: Option<Vec<String>>,
+        /// A single repository URL.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub url: Option<String>,
     }
 }

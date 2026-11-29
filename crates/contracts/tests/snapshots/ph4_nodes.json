@@ -1,0 +1,178 @@
+{
+  "job": {
+    "job_id": "3f2c9a1e5b7d4c8091a2b3c4d5e6f708",
+    "status": "queued",
+    "message": "Queued 2 custom node(s) for installation.",
+    "restarted": false,
+    "created_at": 1764230400000,
+    "results": [
+      {
+        "index": 0,
+        "url": "https://github.com/a/b.git",
+        "repository": "b",
+        "status": "queued",
+        "dependency_method": null,
+        "message": "Waiting to install.",
+        "logs": []
+      },
+      {
+        "index": 1,
+        "url": "ftp://example.invalid/not-a-repo",
+        "repository": null,
+        "status": "queued",
+        "dependency_method": null,
+        "message": "Waiting to install.",
+        "logs": []
+      }
+    ]
+  },
+  "finished_job": {
+    "job_id": "3f2c9a1e5b7d4c8091a2b3c4d5e6f708",
+    "status": "partial",
+    "message": "Processed 5 custom node(s): 3 installed, 1 already installed, 1 failed. ComfyUI was restarted.",
+    "restarted": true,
+    "created_at": 1764230400000,
+    "results": [
+      {
+        "index": 0,
+        "url": "https://github.com/a/b.git",
+        "repository": "b",
+        "status": "installed",
+        "dependency_method": "requirements.txt",
+        "message": "Installed b.",
+        "logs": ["Cloning https://github.com/a/b.git"]
+      },
+      {
+        "index": 1,
+        "url": "ftp://example.invalid/not-a-repo",
+        "repository": null,
+        "status": "failed",
+        "dependency_method": null,
+        "message": "Repository URL must use HTTPS.",
+        "logs": []
+      },
+      {
+        "index": 2,
+        "url": "https://github.com/a/d",
+        "repository": "d",
+        "status": "installed",
+        "dependency_method": "install.py",
+        "message": "Installed d.",
+        "logs": []
+      },
+      {
+        "index": 3,
+        "url": "https://github.com/a/e",
+        "repository": "e",
+        "status": "already_installed",
+        "dependency_method": null,
+        "message": "Custom node 'e' is already installed.",
+        "logs": []
+      },
+      {
+        "index": 4,
+        "url": "https://github.com/a/f",
+        "repository": "f",
+        "status": "installed",
+        "dependency_method": "none",
+        "message": "Installed f.",
+        "logs": []
+      }
+    ]
+  },
+  "summary": {
+    "job_id": "3f2c9a1e5b7d4c8091a2b3c4d5e6f708",
+    "status": "queued",
+    "message": "Queued 2 custom node(s) for installation.",
+    "restarted": false,
+    "created_at": 1764230400000,
+    "results": [
+      {
+        "index": 0,
+        "url": "https://github.com/a/b.git",
+        "repository": "b",
+        "status": "queued",
+        "dependency_method": null,
+        "message": "Waiting to install."
+      },
+      {
+        "index": 1,
+        "url": "ftp://example.invalid/not-a-repo",
+        "repository": null,
+        "status": "queued",
+        "dependency_method": null,
+        "message": "Waiting to install."
+      }
+    ]
+  },
+  "create_request": {
+    "urls": ["https://github.com/a/b.git", "https://github.com/a/c"]
+  },
+  "legacy_request_urls": {
+    "urls": ["https://github.com/a/b.git"]
+  },
+  "legacy_request_url": {
+    "url": "https://github.com/a/b.git"
+  },
+  "invalid_envelope": {
+    "error": {
+      "code": "invalid",
+      "message": "One or more repository URLs are invalid.",
+      "details": {
+        "fields": [
+          {
+            "field": "urls[3]",
+            "message": "Repository URL must use HTTPS."
+          }
+        ]
+      }
+    }
+  },
+  "events": [
+    {
+      "seq": 1,
+      "type": "node.job",
+      "data": {
+        "job_id": "3f2c9a1e5b7d4c8091a2b3c4d5e6f708",
+        "status": "running",
+        "message": "Installing 2 custom node(s).",
+        "restarted": false
+      }
+    },
+    {
+      "seq": 2,
+      "type": "node.item",
+      "data": {
+        "job_id": "3f2c9a1e5b7d4c8091a2b3c4d5e6f708",
+        "index": 0,
+        "url": "https://github.com/a/b.git",
+        "repository": "b",
+        "status": "installed",
+        "dependency_method": "requirements.txt",
+        "message": "Installed b."
+      }
+    },
+    {
+      "seq": 3,
+      "type": "node.item",
+      "data": {
+        "job_id": "3f2c9a1e5b7d4c8091a2b3c4d5e6f708",
+        "index": 1,
+        "url": "ftp://example.invalid/not-a-repo",
+        "repository": null,
+        "status": "failed",
+        "dependency_method": null,
+        "message": "Repository URL must use HTTPS."
+      }
+    },
+    {
+      "seq": 4,
+      "type": "node.log",
+      "data": {
+        "job_id": "3f2c9a1e5b7d4c8091a2b3c4d5e6f708",
+        "index": 0,
+        "line": "Cloning https://github.com/a/b.git"
+      }
+    }
+  ]
+}

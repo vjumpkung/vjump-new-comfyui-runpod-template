@@ -6,8 +6,10 @@
 pub mod catalog;
 pub mod categories;
 pub mod comfy_runtime;
+pub mod command;
 pub mod config;
 pub mod credentials;
+pub mod custom_nodes;
 pub mod download_engines;
 pub mod download_queue;
 pub mod fs;

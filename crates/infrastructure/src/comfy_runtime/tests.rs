@@ -152,3 +152,80 @@ async fn readiness_requires_http_200_from_system_stats() {
     runtime.stop().await.unwrap();
     until(&runtime, |status| status.state == RuntimeState::Stopped).await;
 }
+
+#[tokio::test]
+async fn a_held_maintenance_permit_blocks_runtime_actions_and_a_node_job_waits_for_it() {
+    use application::custom_nodes::MaintenanceGate;
+
+    use crate::{
+        custom_nodes::{
+            ComfyMaintenance, NodeJobs,
+            tests::{Env, FakeWorkspace, finished, url},
+        },
+        shared::redact::Redactor,
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let socket = listener().await;
+    let port = socket.local_addr().unwrap().port();
+    drop(socket);
+    let runtime = ComfyRuntime::with_pid_file(
+        settings(&dir, port),
+        dir.path().join("p.pid"),
+        Vec::new,
+        |_| {},
+    )
+    .await
+    .unwrap();
+
+    let permit = runtime.maintenance().await;
+    assert_eq!(runtime.start().await, Err(ActionError::Busy));
+    assert_eq!(runtime.stop().await, Err(ActionError::Busy));
+    assert_eq!(runtime.restart().await, Err(ActionError::Busy));
+
+    let env = Env::new();
+    let workspace = FakeWorkspace::new(&env.config, &[]);
+    let jobs = NodeJobs::open(
+        env.config.clone(),
+        workspace.clone(),
+        Arc::new(ComfyMaintenance::new(runtime.clone())),
+        Arc::new(Redactor::default()),
+    )
+    .await
+    .unwrap();
+    let job = jobs.submit_v1(vec![url("gated")]).await.unwrap();
+    time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        jobs.get(job.id()).unwrap().status(),
+        domain::custom_nodes::NodeJobStatus::Queued,
+        "the job waits for the gate while it is held"
+    );
+    assert!(workspace.calls().is_empty());
+
+    drop(permit);
+    let done = finished(&jobs, job.id()).await;
+    assert_eq!(
+        done.status(),
+        domain::custom_nodes::NodeJobStatus::Completed
+    );
+    assert!(
+        !done.restarted(),
+        "ComfyUI was not running, so it is not restarted"
+    );
+    assert!(
+        runtime.try_maintenance().is_ok(),
+        "the job released the gate"
+    );
+    jobs.shutdown().await;
+
+    // The gate adapter reports the lifecycle and restarts under the permit it holds.
+    let gate = ComfyMaintenance::new(runtime.clone());
+    let session = gate.acquire().await;
+    assert!(!session.is_running());
+    assert_eq!(runtime.start().await, Err(ActionError::Busy));
+    session.restart().await.unwrap();
+    let started = until(&runtime, |status| status.pid.is_some()).await;
+    assert!(started.pid.is_some());
+    runtime.stop().await.unwrap();
+    until(&runtime, |status| status.state == RuntimeState::Stopped).await;
+}

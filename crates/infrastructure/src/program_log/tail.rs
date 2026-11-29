@@ -143,6 +143,7 @@ fn file_identity(metadata: &Metadata) -> FileIdentity {
 #[derive(Default)]
 struct Normalizer {
     ansi: Ansi,
+    sgr: Vec<u8>,
     segment: Segment,
     update: Option<Segment>,
     pending_cr: bool,
@@ -158,9 +159,31 @@ impl Normalizer {
             self.skip_partial_line = byte != b'\n';
             return;
         }
+        let was_text = matches!(self.ansi, Ansi::Text);
         if !self.ansi.keep(byte) {
+            if was_text {
+                self.sgr.clear();
+                self.sgr.push(byte);
+            } else if !self.sgr.is_empty() {
+                match (self.sgr.len(), byte) {
+                    (1, b'[') => self.sgr.push(byte),
+                    (2..=64, b'0'..=b'9' | b';' | b':') => self.sgr.push(byte),
+                    (2..=65, b'm') if matches!(self.ansi, Ansi::Text) => {
+                        if self.pending_cr {
+                            self.remember_update();
+                            self.pending_cr = false;
+                            self.progress = true;
+                        }
+                        self.sgr.push(byte);
+                        self.segment.push_style(&self.sgr);
+                        self.sgr.clear();
+                    }
+                    _ => self.sgr.clear(),
+                }
+            }
             return;
         }
+        self.sgr.clear();
         match byte {
             b'\n' => {
                 if self.segment_changed || (!self.displayed && self.update.is_none()) {
@@ -232,6 +255,7 @@ impl Normalizer {
 #[derive(Default)]
 struct Segment {
     bytes: Vec<u8>,
+    styled: Vec<u8>,
     oversized: bool,
 }
 
@@ -242,15 +266,26 @@ impl Segment {
 
     fn clear(&mut self) {
         self.bytes.clear();
+        self.styled.clear();
         self.oversized = false;
     }
 
     fn push(&mut self, byte: u8) {
-        if self.bytes.len() == MAX_BYTES {
-            self.bytes = Vec::new();
+        self.push_style(&[byte]);
+        if !self.oversized {
+            self.bytes.push(byte);
+        }
+    }
+
+    fn push_style(&mut self, bytes: &[u8]) {
+        if self.oversized {
+            return;
+        }
+        if self.styled.len() + bytes.len() > MAX_BYTES {
+            self.clear();
             self.oversized = true;
         } else {
-            self.bytes.push(byte);
+            self.styled.extend_from_slice(bytes);
         }
     }
 }
@@ -281,10 +316,23 @@ impl<'a> Batch<'a> {
         let text = if segment.oversized {
             OVERSIZED_LINE.to_owned()
         } else {
-            let decoded = String::from_utf8_lossy(&segment.bytes);
+            let mut decoded = String::from_utf8_lossy(&segment.bytes);
+            if decoded.chars().any(is_log_control) {
+                decoded
+                    .to_mut()
+                    .retain(|character| !is_log_control(character));
+            }
             let redacted = self.redactor.redact(&decoded);
             if redacted.len() > MAX_BYTES {
                 OVERSIZED_LINE.to_owned()
+            } else if redacted == decoded && segment.styled.len() != segment.bytes.len() {
+                let mut styled = String::from_utf8_lossy(&segment.styled).into_owned();
+                styled.retain(|character| character == '\x1b' || !is_log_control(character));
+                if self.redactor.redact(&styled) == styled {
+                    styled
+                } else {
+                    redacted.into_owned()
+                }
             } else {
                 redacted.into_owned()
             }
@@ -303,4 +351,8 @@ impl<'a> Batch<'a> {
             }
         }
     }
+}
+
+fn is_log_control(character: char) -> bool {
+    character.is_control() && character != '\t'
 }

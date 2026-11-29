@@ -38,8 +38,7 @@ fn ring_caps_rows_bytes_and_page_size_with_exclusive_cursors() {
     assert_eq!(ring.next_seq, 10_006);
 }
 
-#[cfg(unix)]
-mod linux {
+mod file_io {
     use std::{
         fs::{self, OpenOptions},
         io::Write,
@@ -73,12 +72,12 @@ mod linux {
         append(&path, b"1m\r10%");
         assert_eq!(
             rows(&tail.read(&path, &redactor).await.unwrap()),
-            [("10%", false)]
+            [("\x1b[31m10%", false)]
         );
         append(&path, b"\r\x1b[0m20%\r");
         assert_eq!(
             rows(&tail.read(&path, &redactor).await.unwrap()),
-            [("20%", true)]
+            [("\x1b[0m20%", true)]
         );
         append(&path, b"100%\nsecond\r");
         assert_eq!(
@@ -96,8 +95,27 @@ mod linux {
             rows(&tail.read(&path, &redactor).await.unwrap()),
             [("[REDACTED] �é", false)]
         );
+        append(
+            &path,
+            b"\x1b[38;2;255;32;0mred\x1b[0m\x1b[2J\x1b]0;title\x07\n",
+        );
+        assert_eq!(
+            rows(&tail.read(&path, &redactor).await.unwrap()),
+            [("\x1b[38;2;255;32;0mred\x1b[0m", false)]
+        );
+        append(&path, b"\r\x1b[33m30%");
+        assert_eq!(
+            rows(&tail.read(&path, &redactor).await.unwrap()),
+            [("\x1b[33m30%", false)]
+        );
+        append(&path, b"\r\x1b[32m60%\x1b[0m");
+        assert_eq!(
+            rows(&tail.read(&path, &redactor).await.unwrap()),
+            [("\x1b[32m60%\x1b[0m", true)]
+        );
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn warm_start_suppresses_partial_head_and_download_streams_older_lines() {
         let dir = tempfile::tempdir().unwrap();
@@ -133,6 +151,7 @@ mod linux {
         assert!(download.next_chunk().await.unwrap().is_none());
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn copy_truncate_regrowth_and_replacement_keep_the_cursor_monotonic() {
         let dir = tempfile::tempdir().unwrap();

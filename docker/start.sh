@@ -121,6 +121,15 @@ start_jupyter() {
   jupyter_pid=$!
 }
 
+import_boot_models() {
+  if [[ -n "${PRE_DOWNLOAD_MODEL_URL:-}" ]]; then
+    echo "[start] model import"
+    if ! vjump-manager downloads import -- "$PRE_DOWNLOAD_MODEL_URL" >/dev/null 2>&1; then
+      echo "[start] model import failed, continuing boot"
+    fi
+  fi
+}
+
 run_custom_script() {
   if [[ -z "$CUSTOM_SCRIPT_URL" ]]; then
     echo "[start] custom script skipped"
@@ -196,6 +205,7 @@ if ! wait_for_manager; then
 fi
 
 start_jupyter
+import_boot_models
 run_custom_script
 echo "[start] ComfyUI"
 /bin/bash /notebooks/start_process.sh || echo "[start] ComfyUI start failed"

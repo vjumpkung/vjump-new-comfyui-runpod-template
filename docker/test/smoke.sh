@@ -13,6 +13,7 @@ WAIT_SECONDS=30
 WORK="$(mktemp -d)"
 BOOT_OUT="$WORK/boot.out"
 BOOT_PID=""
+DOWNLOAD_FIXTURE_PID=""
 CODE=""
 TOTAL=0
 FAILED=0
@@ -20,6 +21,10 @@ FAILED=0
 cleanup() {
   if [[ -n "$BOOT_PID" ]] && kill -0 "$BOOT_PID" 2>/dev/null; then
     stop_boot 2>/dev/null || true
+  fi
+  if [[ -n "$DOWNLOAD_FIXTURE_PID" ]]; then
+    kill "$DOWNLOAD_FIXTURE_PID" 2>/dev/null || true
+    wait "$DOWNLOAD_FIXTURE_PID" 2>/dev/null || true
   fi
   rm -rf "$WORK"
 }
@@ -172,9 +177,24 @@ stop_boot() {
   return "$status"
 }
 
+wait_for_file() {
+  local file="$1" deadline=$((SECONDS + ${2:-WAIT_SECONDS}))
+  while ((SECONDS < deadline)); do
+    if [[ -s "$file" ]]; then
+      return 0
+    fi
+    sleep 0.25
+  done
+  return 1
+}
+
 # Only the boot process inherits these fixture settings.
 mkdir -p "$WORK/bin" "$WORK/comfy"
 cp /opt/smoke/fake_comfy.py "$WORK/comfy/"
+python3 /opt/smoke/download_fixture.py "$WORK" &
+DOWNLOAD_FIXTURE_PID=$!
+require "local boot download fixture binds" wait_for_file "$WORK/fixture-url"
+DOWNLOAD_FIXTURE_URL="$(cat "$WORK/fixture-url")"
 cat >"$WORK/bin/jupyter" <<'SH'
 #!/bin/bash
 printf '%s\n' "$@"
@@ -191,6 +211,8 @@ chmod +x "$WORK/bin/jupyter"
   export MANAGER_AUTH_TOKEN='' MANAGER_INTERNAL_PORT=8010
   export COMFY_AUTORESTART=0 COMFY_READY_TIMEOUT_SECS=60
   export FAKE_COMFY_READY_FILE="$WORK/ready"
+  export PRE_DOWNLOAD_MODEL_URL="$DOWNLOAD_FIXTURE_URL/models.json"
+  export HF_TOKEN='' HUGGINGFACE_TOKEN='' CIVITAI_TOKEN=''
   export JUPYTER_LAB_PORT=18888 JUPYTER_TOKEN=smoke-test-token
   exec /usr/bin/tini -s -g -- /bin/bash /notebooks/start.sh
 ) >"$BOOT_OUT" 2>&1 &
@@ -204,6 +226,10 @@ require "boot skips the torch check without a GPU" grep -Fq '[start] skipping to
 require "boot creates the ckpts model directory" test -d "$WORK/models/ckpts"
 require "boot creates the output directory" test -d "$WORK/output"
 require "boot creates the state directory" test -d "$WORK/state"
+require "boot downloads the resource-list item from the fixture" \
+  wait_for_file "$WORK/models/loras/boot-fixture.safetensors"
+require "boot verifies and publishes the exact fixture bytes" \
+  cmp -s <(printf 'PH3 boot download fixture\n') "$WORK/models/loras/boot-fixture.safetensors"
 require "Jupyter receives the configured port" grep -Fxq '18888' /notebooks/jupyter.log
 require "Jupyter receives the configured token" grep -Fxq -- '--ServerApp.token=smoke-test-token' /notebooks/jupyter.log
 touch "$WORK/ready"
@@ -322,6 +348,23 @@ require "boot respawns the manager with a new PID" wait_for_respawn "$manager_pi
 require "respawned manager answers /api/v1/health" wait_for_http 200 "$PUBLIC/api/v1/health"
 require "respawned manager reports running" wait_for_state running
 require "respawned manager adopts the same listening fixture" test "$(owned_fixture_pid)" = "$before_adoption"
+require "manager respawn leaves the boot import at one invocation" \
+  test "$(wc -l <"$WORK/boot-import-requests")" -eq 1
+
+if [[ "${VJ_REAL_TOOLS:-0}" == 1 ]]; then
+  require "opt-in smoke image has the real HF CLI" command -v hf
+  expect_status "public HF file accepted by the download queue" 200 "$PUBLIC/api/import_models" \
+    -H 'content-type: application/json' \
+    --data '[{"name":"PH3 public HF smoke","url":"https://huggingface.co/openai-community/gpt2/resolve/main/config.json","type":"ph3_hf_smoke"}]'
+  require "public HF fixture completes" wait_for_file "$WORK/models/ph3_hf_smoke/config.json" 120
+  require "public HF fixture is the GPT-2 config" \
+    test "$(json_field "$WORK/models/ph3_hf_smoke/config.json" model_type)" = gpt2
+  fetch hf_jobs "$PUBLIC/api/v1/downloads"
+  require "public HF fixture completed through the HF engine" python3 -c 'import json, sys
+jobs = json.load(sys.stdin)
+sys.exit(0 if any(job["category"] == "ph3_hf_smoke" and job["engine"] == "hf"
+                  and job["state"] == "completed" for job in jobs) else 1)' <"$WORK/hf_jobs.b"
+fi
 
 require "boot handles TERM and exits zero" stop_boot
 require "boot shutdown stops the adopted fixture and clears its pid file" runtime_stopped

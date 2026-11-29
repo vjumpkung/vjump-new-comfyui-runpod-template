@@ -33,7 +33,7 @@ Open the manager at `https://<pod-id>-8000.proxy.runpod.net`.
 - **Launch mode:** use the mode that runs the image ENTRYPOINT and CMD (Docker entrypoint mode), so `start.sh` runs.
 - **Fallback:** for modes that replace the entrypoint, set the on-start command to `bash /notebooks/start.sh &`.
 
-The launch mode and the fallback have not been validated on a real instance yet. They are being confirmed in the v1.0.0 acceptance.
+The launch mode and the fallback have not been validated on a real instance yet. They are being confirmed in release acceptance.
 
 VastAI ports are public on the raw IP, and plain HTTP is not a secure context, so the clipboard and similar browser features are limited. Set `MANAGER_AUTH_TOKEN`, and use the HTTPS tunnel URL (Cloudflare quick tunnel) instead of the raw IP.
 
@@ -96,7 +96,7 @@ VastAI ports are public on the raw IP, and plain HTTP is not a secure context, s
 | `RUNPOD_POD_ID`, `RUNPOD_*` | set by RunPod | Platform detection; `RUNPOD_*` is copied to `/etc/rp_environment` |
 | `WEB_DIST` / `IMAGE_TAG` / `GIT_COMMIT` | `/opt/vjump-manager/web` / baked / baked | Static UI root and version info, baked at build |
 
-VastAI sets `PUBLIC_IPADDR`, `VAST_TCP_PORT_<n>` and `VAST_CONTAINERLABEL` / `CONTAINER_ID`. The manager reads them to build service links. These names are being confirmed on a real instance in the v1.0.0 acceptance.
+VastAI sets `PUBLIC_IPADDR`, `VAST_TCP_PORT_<n>` and `VAST_CONTAINERLABEL` / `CONTAINER_ID`. The manager reads them to build service links. These names are being confirmed on a real instance in release acceptance.
 
 ## Security notes
 

@@ -118,7 +118,7 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
 1. The full browser matrix (`03-frontend.md` §1) passes against the release candidate image.
 2. Security review findings are closed.
 3. **User-run acceptance:** on one RunPod pod (HTTPS proxy) and one VastAI instance (raw IP), boot the `edge` image, then: download one pack and one CivitAI model, install the default custom nodes through `custom_script.sh`, generate one image, download the outputs zip, and restart ComfyUI from the UI. The user pays for and starts the pods, and the agent gives a checklist.
-4. The user tags `v1.0.0` and `latest` is published.
+4. The verified commit is tagged `v1.0.1` and `latest` is published (D-55).
 
 **Local verification (2026-11-29).**
 
@@ -130,7 +130,7 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
 - **Checks.** `cargo xtask check` passed 13 steps on Windows. ShellCheck was skipped there, but the six `docker/` scripts passed ShellCheck in a container. actionlint was clean. `cargo xtask release-notes` rendered from real values. The `release` job runs only on a real tag.
 - **Criteria 3 and 4** are user actions (checklist below).
 
-**Release follow-up (2026-11-30).** The owner reported testing `edge` and requested `v1.0.0` after the UI fixes. Chrome DevTools recorded CLS under 0.01 on Models at 390 and 1440 px and Overview at 390 px. The dark runtime badge and hovered trigger measured 7.15:1 and 7.60:1. The header fit at 768 px in English and 1024 px in Thai. Scroll to top passed keyboard and reduced-motion checks (D-54).
+**Release follow-up (2026-11-30).** The owner reported testing `edge` and selected `v1.0.1` for the UI fixes (D-55). Chrome DevTools recorded CLS under 0.01 on Models at 390 and 1440 px and Overview at 390 px. The dark runtime badge and hovered trigger measured 7.15:1 and 7.60:1. The header fit at 768 px in English and 1024 px in Thai. Scroll to top passed keyboard and reduced-motion checks (D-54).
 
 **User-run acceptance checklist (exit criterion 3).** The user pays for and starts the pods. The agent does not.
 
@@ -151,7 +151,7 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
   - Open the port 8000 tunnel URL (HTTPS).
   - Repeat the same workflow steps as on RunPod.
 - **Report back.** Pass or fail for each step, the timings, and env names only. Never send tokens.
-- **After acceptance (criterion 4).** The user tags `v1.0.0` and pushes the tag. The agent then checks the `edge` and `1.0.0` image labels and the draft release without changing them (`docker buildx imagetools inspect`, `gh release view`). The user publishes the draft.
+- **After acceptance (criterion 4).** Push the verified commit and `v1.0.1` at the owner's request. Check the `edge` and `1.0.1` image labels with `docker buildx imagetools inspect`. Publish the workflow-generated draft after the tag checks pass (D-55).
 
 ## 5. Definition of done (every phase)
 

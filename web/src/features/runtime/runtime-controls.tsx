@@ -133,7 +133,7 @@ export function RuntimeControls({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t('app.cancel')}</AlertDialogCancel>
+                <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
                 <AlertDialogAction
                   variant="outline"
                   disabled={pending || !canRun(state, confirmation)}

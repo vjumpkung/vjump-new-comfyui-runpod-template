@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useLogStore } from '@/features/runtime/log-buffer'
+import { initLocale } from '@/shared/i18n/locale'
 import { DARK_QUERY } from '@/shared/lib/media'
 import { useThemeStore } from '@/shared/lib/theme'
 import { installMatchMedia } from '@/shared/testing/match-media'
@@ -39,6 +40,8 @@ function mockServer(runtimeState = runtime) {
     if (url.pathname === '/api/v1/links') return Promise.resolve(Response.json(services))
     if (url.pathname === '/api/v1/runtime') return Promise.resolve(Response.json(runtimeState))
     if (url.pathname === '/api/v1/nodes/jobs') return Promise.resolve(Response.json([]))
+    if (url.pathname === '/api/v1/outputs')
+      return Promise.resolve(Response.json({ page: 1, total_pages: 0, items: [] }))
     if (url.pathname === '/api/v1/logs')
       return Promise.resolve(Response.json({ lines: [], first_seq: 1, next_seq: 1 }))
     if (init?.method === 'POST')
@@ -62,13 +65,17 @@ function renderApp() {
 }
 
 function navigate(name: string) {
-  fireEvent.click(screen.getAllByRole('button', { name })[0])
+  const link = screen.getAllByRole<HTMLAnchorElement>('link', { name })[0]
+  window.history.pushState(null, '', link.hash)
+  fireEvent(window, new Event('hashchange'))
 }
 
 beforeEach(() => {
   root.classList.remove('dark', 'theme-switching')
   delete root.dataset.appMounted
   window.localStorage.clear()
+  window.history.replaceState(null, '', '/')
+  initLocale()
   useThemeStore.setState({ override: null })
   useConnection.setState({ status: 'connecting', authEnabled: undefined })
   useLogStore.getState().reset()
@@ -78,8 +85,8 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks())
 
-describe('PH2 shell', () => {
-  it('mounts with all six pages and labels the Outputs placeholder', async () => {
+describe('manager shell', () => {
+  it('mounts with all six pages and exposes a native outputs download', async () => {
     const onMounted = vi.fn()
     window.addEventListener('app:mounted', onMounted, { once: true })
     renderApp()
@@ -92,10 +99,68 @@ describe('PH2 shell', () => {
     navigate('Custom nodes')
     expect(screen.getByRole('heading', { name: 'Custom nodes' })).toBeTruthy()
     expect(await screen.findByText('No custom node installs yet.')).toBeTruthy()
-    expect(screen.queryByText('This page is a placeholder.')).toBeNull()
     navigate('Outputs')
     expect(screen.getByRole('heading', { name: 'Outputs' })).toBeTruthy()
-    expect(screen.getByText('This page is a placeholder.')).toBeTruthy()
+    const zip = screen.getByRole('link', { name: 'Download all outputs (.zip)' })
+    expect(zip.getAttribute('href')).toBe('/api/v1/outputs/zip')
+    expect(zip.hasAttribute('download')).toBe(true)
+    expect(await screen.findByText('No output files yet.')).toBeTruthy()
+  })
+
+  it('starts on a linked page and persists the Thai locale', async () => {
+    window.history.replaceState(null, '', '/#/settings')
+    const app = renderApp()
+    expect(screen.getByRole('heading', { name: 'Settings', level: 1 })).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: 'ไทย' }))
+    expect(await screen.findByRole('heading', { name: 'การตั้งค่า', level: 1 })).toBeTruthy()
+    expect(root.lang).toBe('th')
+    expect(localStorage.getItem('resource-manager.locale')).toBe('th')
+    app.unmount()
+    initLocale()
+    renderApp()
+    expect(screen.getByRole('heading', { name: 'การตั้งค่า', level: 1 })).toBeTruthy()
+    expect(window.location.hash).toBe('#/settings')
+  })
+
+  it('previews a video by URL and deletes it only after confirmation', async () => {
+    const request = mockServer()
+    const file = {
+      path: 'runs/clip #1.mp4',
+      name: 'clip #1.mp4',
+      size: 300,
+      mtime_ms: 1,
+      kind: 'video',
+    }
+    let removed = false
+    const server = vi.fn((path: string, init?: RequestInit) => {
+      if (path === '/api/v1/outputs?page=1') {
+        return Promise.resolve(
+          Response.json({ page: 1, total_pages: 1, items: removed ? [] : [file] }),
+        )
+      }
+      if (path === '/api/v1/outputs?path=runs%2Fclip+%231.mp4' && init?.method === 'DELETE') {
+        removed = true
+        return Promise.resolve(new Response(null, { status: 204 }))
+      }
+      return request(path, init)
+    })
+    vi.stubGlobal('fetch', server)
+    renderApp()
+    navigate('Outputs')
+    fireEvent.click(await screen.findByRole('button', { name: file.name }))
+    const preview = await screen.findByRole('dialog', { name: file.path })
+    const video = preview.querySelector('video')
+    expect(video?.controls).toBe(true)
+    const download = within(preview).getByRole<HTMLAnchorElement>('link', { name: 'Download' })
+    expect(download.download).toBe(file.name)
+    expect(download.getAttribute('href')).toBe(video?.getAttribute('src'))
+    fireEvent.click(within(preview).getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: `Delete ${file.name}` }))
+    const confirmation = await screen.findByRole('alertdialog', { name: `Delete ${file.path}?` })
+    expect(removed).toBe(false)
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('No output files yet.')).toBeTruthy()
+    expect(removed).toBe(true)
   })
 
   it('renders system data, the VastAI warning, and safe native links', async () => {
@@ -162,6 +227,27 @@ describe('PH2 shell', () => {
     ok = true
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Waiting for log lines.')).toBeTruthy()
+  })
+
+  it('finds log lines regardless of case and navigates between matches', async () => {
+    renderApp()
+    navigate('ComfyUI')
+    await screen.findByText('Waiting for log lines.')
+    act(() =>
+      useLogStore.getState().append([
+        { seq: 1, ts_ms: 1, text: 'First ERROR', replace_last: false },
+        { seq: 2, ts_ms: 2, text: 'Other line', replace_last: false },
+        { seq: 3, ts_ms: 3, text: 'Next error', replace_last: false },
+      ]),
+    )
+    const search = screen.getByRole('searchbox', { name: 'Search logs' })
+    fireEvent.change(search, { target: { value: 'eRrOr' } })
+    expect(screen.getByText('Matches: 2')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show matching lines only' }))
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(screen.getByText('Match 1 of 2')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous match' }))
+    expect(screen.getByText('Match 2 of 2')).toBeTruthy()
   })
 
   it('persists the theme toggle and lets Settings return to the system preference', async () => {

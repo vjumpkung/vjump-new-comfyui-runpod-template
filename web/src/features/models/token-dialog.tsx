@@ -115,7 +115,7 @@ export function TokenDialog({
                 if (provider) dismiss(provider)
               }}
             >
-              {t('app.cancel')}
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={saving}>
               {t('models.token.saveRetry')}

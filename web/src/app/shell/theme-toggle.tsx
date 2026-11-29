@@ -14,7 +14,7 @@ export function ThemeToggle() {
       variant="outline"
       size="icon"
       className="hover:border-accent hover:bg-card"
-      aria-label={t(dark ? 'settings.toLight' : 'settings.toDark')}
+      aria-label={t(dark ? 'shell.switchToLight' : 'shell.switchToDark')}
       onClick={toggle}
     >
       {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}

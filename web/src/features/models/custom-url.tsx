@@ -88,7 +88,7 @@ export function CustomUrl({
             />
           </Field>
           <Field>
-            <FieldLabel htmlFor={`${id}-category`}>{t('models.category')}</FieldLabel>
+            <FieldLabel htmlFor={`${id}-category`}>{t('common.category')}</FieldLabel>
             <Combobox.Root
               items={choices}
               value={category}

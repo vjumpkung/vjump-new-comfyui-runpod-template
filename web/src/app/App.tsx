@@ -10,24 +10,26 @@ import { useTokenPrompts } from '@/features/models/token-prompts'
 import { ServiceLinks, StorageDetails, SystemDetails } from '@/features/overview/system-panels'
 import { LogViewer } from '@/features/runtime/log-viewer'
 import { RuntimeControls, RuntimeDetail } from '@/features/runtime/runtime-controls'
-import { runtimeError } from '@/features/runtime/runtime-model'
+import { canRun, runtimeError } from '@/features/runtime/runtime-model'
 import { Credentials } from '@/features/settings/credentials'
-import { About, Appearance } from '@/features/settings/settings-panels'
+import { About, Access, Appearance, Bandwidth, Language } from '@/features/settings/settings-panels'
 import type { ConflictPolicy } from '@/shared/api/contracts/ConflictPolicy'
 import type { DownloadRequest } from '@/shared/api/contracts/DownloadRequest'
 import { ApiError } from '@/shared/api/http'
 import { createDownload } from '@/shared/api/models'
+import { useLocale } from '@/shared/i18n/locale'
 import { t } from '@/shared/i18n/t'
+import { useHashPage } from '@/shared/lib/hash-page'
 import { applyTheme, useResolvedTheme } from '@/shared/lib/theme'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
-import { Empty } from '@/shared/ui/empty'
 import { Section } from '@/shared/ui/section'
 import { Toaster } from '@/shared/ui/sonner'
 
 import { useConnection, type ManagerState } from './manager-state'
 import { ModelsPage } from './models-page'
 import { NodesPage } from './nodes-page'
-import { Header, type Page } from './shell/header'
+import { OutputsPage } from './outputs-page'
+import { Header, pageLabel } from './shell/header'
 import { LoadState } from './shell/load-state'
 
 /** Tells the plain DOM boot script and its loading state that the app is running. */
@@ -37,7 +39,9 @@ function signalMounted() {
 }
 
 export function App({ manager }: { manager: ManagerState }) {
-  const [page, setPage] = useState<Page>('overview')
+  // Refresh translated labels without remounting the current page or losing focus.
+  useLocale((state) => state.locale)
+  const page = useHashPage()
   const [conflict, setConflict] = useState<{
     request: DownloadRequest
     choices: ConflictPolicy[]
@@ -117,10 +121,17 @@ export function App({ manager }: { manager: ManagerState }) {
 
   return (
     <>
-      <a href="#main-content" className="skip-link">
+      <a
+        href="#main-content"
+        className="skip-link"
+        onClick={(event) => {
+          event.preventDefault()
+          document.getElementById('main-content')?.focus()
+        }}
+      >
         {t('app.skip')}
       </a>
-      <Header page={page} onNavigate={setPage} runtime={runtimeProps} />
+      <Header page={page} runtime={runtimeProps} />
       <main
         id="main-content"
         tabIndex={-1}
@@ -131,7 +142,7 @@ export function App({ manager }: { manager: ManagerState }) {
             <AlertDescription>{t('app.reconnecting')}</AlertDescription>
           </Alert>
         )}
-        <h1 className="text-headline">{t(`page.${page}`)}</h1>
+        <h1 className="text-headline">{t(pageLabel[page])}</h1>
         {page === 'overview' && (
           <>
             <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
@@ -184,6 +195,24 @@ export function App({ manager }: { manager: ManagerState }) {
             <Section title={t('settings.appearance')}>
               <Appearance />
             </Section>
+            <Section title={t('settings.language')}>
+              <Language />
+            </Section>
+            <Section title={t('settings.access')}>
+              <LoadState query={settings} section={t('settings.access')}>
+                {({ auth_enabled }) => <Access enabled={auth_enabled} />}
+              </LoadState>
+            </Section>
+            <Section title={t('settings.bandwidth')}>
+              <LoadState query={settings} section={t('settings.bandwidth')}>
+                {(data) => (
+                  <Bandwidth
+                    limit={data.bandwidth_limit_bps ?? 0}
+                    reload={manager.reloadSettings}
+                  />
+                )}
+              </LoadState>
+            </Section>
             <Section title={t('settings.about')}>
               <LoadState query={system} section={t('settings.about')}>
                 {({ versions }) => <About versions={versions} />}
@@ -201,8 +230,15 @@ export function App({ manager }: { manager: ManagerState }) {
             free={volume?.free}
           />
         )}
-        {page === 'nodes' && <NodesPage manager={manager} pollInterval={pollInterval} />}
-        {page === 'outputs' && <Empty>{t('app.placeholder')}</Empty>}
+        {page === 'nodes' && (
+          <NodesPage
+            manager={manager}
+            pollInterval={pollInterval}
+            restart={() => lifecycle.mutateAsync('restart')}
+            canRestart={!lifecycle.isPending && canRun(runtime.data?.state, 'restart')}
+          />
+        )}
+        {page === 'outputs' && <OutputsPage />}
       </main>
       <ConflictDialog
         choices={conflict?.choices}

@@ -94,7 +94,9 @@ const calls = (fetcher: ReturnType<typeof setup>['fetcher'], path: string) =>
   fetcher.mock.calls.filter(([url]) => url === path).length
 
 function navigate(name: string) {
-  fireEvent.click(screen.getAllByRole('button', { name })[0])
+  const link = screen.getAllByRole<HTMLAnchorElement>('link', { name })[0]
+  window.history.pushState(null, '', link.hash)
+  fireEvent(window, new Event('hashchange'))
 }
 
 function addUrls(...urls: string[]) {
@@ -104,12 +106,47 @@ function addUrls(...urls: string[]) {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/')
   useConnection.setState({ status: 'connecting', authEnabled: undefined })
   installMatchMedia({})
 })
 afterEach(() => vi.restoreAllMocks())
 
 describe('PH4 custom node flows', () => {
+  it('preserves the install list and offers restart after disabling a node', async () => {
+    const node = {
+      name: 'example',
+      enabled: true,
+      remote: first,
+      branch: 'main',
+      commit: '1234567890abcdef',
+      dirty: false,
+    }
+    const disable = vi.fn(() => {
+      node.enabled = false
+      return Response.json(node)
+    })
+    const restart = vi.fn(() => Response.json({ state: 'starting', since_ms: 2 }))
+    setup({
+      'GET /api/v1/nodes': () => Response.json([node]),
+      'POST /api/v1/nodes/example/disable': disable,
+      'POST /api/v1/runtime/restart': restart,
+    })
+    navigate('Custom nodes')
+    addUrls(first)
+    fireEvent.click(screen.getByRole('tab', { name: 'Installed' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Disable example' }))
+    expect(await screen.findByRole('button', { name: 'Enable example' })).toBeTruthy()
+    expect(disable).toHaveBeenCalledOnce()
+    fireEvent.click(await screen.findByRole('button', { name: 'Restart ComfyUI' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Restart ComfyUI?' })
+    expect(restart).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restart' }))
+    await waitFor(() => expect(restart).toHaveBeenCalledOnce())
+    fireEvent.click(screen.getByRole('tab', { name: 'Install' }))
+    expect(screen.getByRole('button', { name: `Remove ${first}` })).toBeTruthy()
+  })
+
   it('validates pasted URLs, installs the valid rows and follows the job live', async () => {
     const server = new Map<string, NodeJob>()
     const post = vi.fn((init?: RequestInit) => {

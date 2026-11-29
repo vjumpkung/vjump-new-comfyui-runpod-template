@@ -7,8 +7,8 @@
 | PH0 | GPUI-web feasibility spike | **Dropped (D-34)** | — |
 | PH1 | Foundations | Approved | 2026-11-29 |
 | PH2 | Runtime and system slice | Approved | 2026-11-29 |
-| PH3 | Downloads and catalog slice | **Current — in progress** | — |
-| PH4 | Custom nodes slice | Blocked | — |
+| PH3 | Downloads and catalog slice | Approved | 2026-11-29 |
+| PH4 | Custom nodes slice | **Current — in progress** | — |
 | PH5 | Outputs, settings, access, i18n, P1 features | Blocked | — |
 | PH6 | Hardening, acceptance, release | Blocked | — |
 
@@ -70,12 +70,22 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
 **Scope:** FR-BE-CAT-1..8, FR-BE-DL-1..18, FR-BE-SET-1, FR-BE-LEG-3, FR-START-7, FR-FE-MOD-1..6, FR-FE-SET-1, NFR-SEC-2, NFR-PERF-3, NFR-REL-2/4.
 **Exit criteria:** integration tests against local fixtures (CivitAI metadata + 307 signed redirect, HF resolve + `X-Linked-Etag`, Direct with and without Range, Drive driver stub) cover progress, pause/resume, cancel, retry, dedupe, name conflict, hash failure, disk-full and token-required. One real small public HF file downloads through `hf` in the smoke image (network test). The catalog loads from the remote, cache and bundled sources. LEG-4 returns 200. `PRE_DOWNLOAD_MODEL_URL` works at boot.
 
-Local verification on 2026-11-29 passed all five exit criteria. `cargo xtask check` passed 14 steps. The Linux infrastructure suite passed 85 tests, and the smoke run passed 57 checks including the GPT-2 configuration download through `hf`. The smoke run used the cached Ubuntu smoke base because the package mirrors timed out from the dev host. The manager used 0.58% of one core and 15.6 MiB RSS over 12 idle seconds with 500 persisted jobs and a 100,000-line input log (NFR-PERF-1, D-42). Phase-branch CI is pending.
+**Local verification (2026-11-29).** All five exit criteria passed. `cargo xtask check` passed 14 steps and the Linux infrastructure suite passed 85 tests. A fresh smoke image using Canonical's HTTPS Azure mirror passed 57 checks, including the GPT-2 configuration download through `hf`. The manager used 0.58% of one core and 15.6 MiB RSS over 12 idle seconds with 500 persisted jobs and a 100,000-line input log (NFR-PERF-1, D-42). Rust-analyzer reported E0282 on Axum handler definitions that compiled successfully with pinned Cargo and Clippy.
+
+**Phase-branch CI.** Commit `8dd5d13` on `ph3-downloads-catalog` passed [branch CI](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/actions/runs/46243384160), [PR CI](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/actions/runs/46243386187), and [PR Docker smoke](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/actions/runs/46243386092). See [PR #1](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/pull/1).
 
 ### PH4 — Custom nodes slice
 
 **Scope:** FR-BE-NODE-1..7, FR-BE-LEG-2, FR-CI-5, FR-FE-NOD-1..3, NFR-SEC-8.
 **Exit criteria:** the legacy replay test (FR-CI-5) passes. Installing a fixture repo (with `install.py` and `requirements.txt` including `torch`) skips the protected packages and reports `dependency_method`. `already_installed` is reported. Restart-if-running is honoured. Recovery after a manager restart in the middle of a job works. **Real `custom_script.sh` from `main` runs to completion in `docker run`** against the new image (without a GPU).
+
+**Local verification (2026-11-29).** All six exit criteria passed.
+- `cargo xtask check` passed 13 steps on Windows. ShellCheck was skipped there because it is not installed.
+- In the Linux Rust container, fmt, Clippy `-D warnings` and ShellCheck are clean. The infrastructure suite passed 117 tests plus the opt-in real-`git` test (`VJ_REAL_TOOLS=1`). The server suite passed 49 tests.
+- The FR-CI-5 replay `legacy_replay_of_custom_script_sh` runs on the loopback and public listeners. With `CI=1`, the script's own validator (`docker/test/custom_script_validator.py`) exits 0 on the queued and final responses.
+- Unix fixture tests cover the fixed `git`/`install.py`/`uv` command forms: `torch` and `numpy` are skipped, the constraint pins are applied, and `dependency_method` is `requirements.txt`. They also cover `already_installed`, the canary token being absent from logs, events and state, recovery of a job killed mid-clone, and the gate blocking runtime actions. Application tests cover restart-if-running.
+- The smoke image passed 58 checks, including LEG-2/3 on ports 8000 and 8010.
+- **Real-script run:** the runtime image ran with no GPU and `ENABLE_CF_TUNNEL=0`. It fetched `custom_script.sh` from `main` (`9c319f79`, sha256 `012fb892…653c`). The script waited on LEG-1, posted its 25-node default list to LEG-2, and polled LEG-3. It rendered its table and finished with `COMPLETED: Processed 25 custom node(s): 25 installed, 0 already installed, 0 failed.` and `restarted:false`. 12 items used `requirements.txt` and 13 used `none`. Nine protected lines were skipped, and `torch==2.10.0+cu130` and `numpy==2.2.6` stayed in place. Boot then reached `[start] ComfyUI`. ComfyUI exits without an NVIDIA driver, which is expected on a CPU-only host.
 
 ### PH5 — Outputs, settings, access, i18n and P1 features
 

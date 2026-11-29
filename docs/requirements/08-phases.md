@@ -5,8 +5,8 @@
 | Phase | Name | Status | Approved by user on |
 |---|---|---|---|
 | PH0 | GPUI-web feasibility spike | **Dropped (D-34)** | — |
-| PH1 | Foundations | **Current — in progress** | — |
-| PH2 | Runtime and system slice | Blocked | — |
+| PH1 | Foundations | Approved | 2026-11-29 |
+| PH2 | Runtime and system slice | **Current — in progress** | — |
 | PH3 | Downloads and catalog slice | Blocked | — |
 | PH4 | Custom nodes slice | Blocked | — |
 | PH5 | Outputs, settings, access, i18n, P1 features | Blocked | — |
@@ -52,12 +52,16 @@ Do not paste code, diffs, full logs or file listings into the report. Link to co
 
 **Local measurements (2026-11-29).** All 14 `cargo xtask check` steps passed on Windows and Linux. The smoke image passed all 12 checks. The build report measured 79.0 KiB JS brotli and 204.0 KiB total (brotli text plus raw fonts and images). Chrome 158 on Windows, loading the Linux smoke container over LAN HTTP with its cache disabled and DevTools set to 50 Mbps, painted the mounted shell in 502 ms. The renderer used 0.029% of one core over a 10-second idle sample. These measurements meet the PH1 portions of FR-FE-PERF-1.
 
-Four of eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firefox 161 and Firefox 160 mounted over LAN HTTP on Windows and on Ubuntu 24.04 (headless container). Each run had zero console errors and only same-origin requests, and the theme toggle worked. The four public HTTPS cells remain outstanding.
+All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firefox 161 and Firefox 160 mounted over LAN HTTP and public Cloudflare HTTPS on Windows and on Ubuntu 24.04 (headless container). Each run had zero console errors and only same-origin requests, and the theme toggle worked.
+
+**CI and release evidence.** Commit `7b325d1` passed [`ci`](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/actions/runs/46235171119), including the full Linux workspace check, and [`docker`](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/actions/runs/46235171165/attempts/2), including the container smoke test and runtime publication. GHCR serves `ghcr.io/vjumpkung/vjumpkung-comfyui-runpod-template:edge` for `linux/amd64` at index digest `sha256:367d0c67ed4521fe9d99f6e27ad01eec5f098e1742bcf42c9b4903e2f5b62488`.
 
 ### PH2 — Runtime and system slice (BE + FE)
 
 **Scope:** FR-BE-SYS-*, FR-BE-RUN-1..8, FR-BE-LOG-*, FR-BE-WS-*, FR-BE-TUN-1, FR-BE-LEG-1/4/5, FR-START-1..6, 8..10, FR-FE-SHELL-1..5, FR-FE-OVW-1, FR-FE-RUN-1/2, FR-FE-SET-2/4, FR-FE-DS-3..6, FR-FE-CLI-2/3, FR-FE-CAP-1..3, FR-FE-I18N-1, FR-FE-A11Y-1, NFR-PERF-1/2, NFR-REL-1/3/5, NFR-OBS-2, NFR-UX-1..4, NFR-COMPAT-2.
 **Exit criteria:** in the smoke image with `fake_comfy.py`: start, readiness, stop, restart, crash detection and adoption after `kill -9` of the manager all pass the automated tests. Log tail with `\r` handling. WS reconnect resync with no lost lines. LEG-1 ≤ 1 s. The new `start.sh` boots in `docker run` without a GPU (the GPU steps are skipped gracefully). The Overview and ComfyUI pages work against it.
+
+**Local verification (2026-11-29).** `cargo xtask check` passed all 14 steps on Windows and in Linux. The smoke image passed all 48 checks, including GPU-free boot, runtime adoption and shutdown. The Linux suite covered carriage-return normalization and WebSocket reconnect and overflow recovery. Chrome loaded Overview and exercised Start and the Stop confirmation on plain LAN HTTP with the fixture. The 10,000-line log view mounted 31 visible or overscan rows and averaged 214 animation-frame callbacks per second over the 2-second headless scroll sample. With 10,000 log events and an idle browser session, the manager sampled at 0.60% of one core and 9.81 MiB RSS. Across 30 loopback samples per endpoint, the highest snapshot p95 was 1.07 ms and LEG-1 p95 was 0.30 ms. Phase-branch CI is pending.
 
 ### PH3 — Downloads and catalog slice
 

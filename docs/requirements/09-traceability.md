@@ -66,7 +66,7 @@ Every legacy capability maps to a requirement, or to an explicit drop with its r
 
 ## 2. Decision log
 
-These decisions were made on 2026-11-27 by advisor review, unless noted. D-31..D-39 were made on 2026-11-29. Change one only through a new `D-n` that supersedes it.
+These decisions were made on 2026-11-27 by advisor review, unless noted. D-31..D-43 were made on 2026-11-29. Change one only through a new `D-n` that supersedes it.
 
 | ID | Decision | Why |
 |---|---|---|
@@ -109,6 +109,10 @@ These decisions were made on 2026-11-27 by advisor review, unless noted. D-31..D
 | D-37 | PH1 IDs delivered in part. PH1 delivers the parts with a PH1 entry point; the rest ships with its feature: FR-FE-PLAT-5 WS open → PH2; FR-BE-CFG-1 `/internal/v1/*` → 404 `not_found` until PH2 (runtime)/PH3 (import); FR-BE-CFG-2 keys added per phase; FR-BE-CFG-3 WS PH2, `/internal/v1` PH2/PH3, LEG-2..4 PH3/PH4; FR-BE-CFG-6 WS 1001 PH2, aria2 stop PH3; NFR-SEC-1 child-env/argv/state/WS/API checks PH3; NFR-SEC-4 URL/count/remote-size limits PH3/PH4 (PH1: 1 MiB body); NFR-SEC-5 aria2 PH3 (PH1: 8010 loopback); NFR-SEC-6 CSRF PH5 (PH1: no CORS) | No code path exists before those phases; an early WS logs a console error, which the PH1 exit forbids |
 | D-38 | Internal cargo-chef stages. Stages are `uv → web-builder → rust-chef → rust-planner → rust-builder → runtime → smoke`; `rust-chef` = pinned Rust image + cargo-chef 0.1.78, `rust-planner` = `cargo chef prepare`. Every build passes `--target` (`smoke` is the last stage, so it would be the untargeted default) | FR-IMG-3's dependency cache needs a planner separate from cook/build |
 | D-39 | Linux CI runs `cargo xtask check` in the `rust` job. The contract check compares a clean export with the files in the checkout. The `web` job still checks and uploads the built shell. See FR-CI-2 and `01-architecture.md` §8. | Runs the same command used locally and detects deleted DTOs whose old TS files remain in the tree. |
+| D-40 | PH2 adds optional `gpu_reason: "no_gpu"` to the system snapshot and optional `log_epoch` to WS hello (`04-contracts.md` §§3–4). | Exposes the required no-GPU reason and distinguishes a reconnect from a manager restart even when old and new log sequences overlap. |
+| D-41 | The boot logger ignores TERM/INT. The boot trap leaves the manager running for up to 12 s after stop is accepted, until the process PID file is removed. See FR-START-1 and FR-START-9. | Keeps the output pipe open during Tini shutdown and lets the supervisor finish its 10 s stop escalation window. |
+| D-42 | PH2 applies snapshot and action feedback rules to its implemented endpoints. Queue progress coalescing, token/conflict prompts and the 500-job idle test follow the real queue in PH3. Later feature snapshots arrive with their features. See FR-BE-WS-4, FR-FE-SHELL-4, FR-FE-CLI-2 and NFR-PERF-1. | Keeps PH2 verification on real runtime and log data and exercises queue behavior against its actual implementation. |
+| D-43 | The runtime launcher calls Linux `setsid` before starting Bash. Bash waits for the manager to record its identity, then runs the legacy command with detached output. See FR-BE-RUN-2. | Prevents ComfyUI from starting without a PID record if the manager dies during launch. |
 
 ## 3. Items to validate
 

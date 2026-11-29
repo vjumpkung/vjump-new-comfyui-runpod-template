@@ -31,7 +31,7 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
 | FR-BE-RUN-1 | P0 | PH2 | **Lifecycle** `Stopped → Starting → Running → Stopping → Stopped`, plus `Crashed` (exited unexpectedly) and `External` (port 8188 answers, but the process was neither started nor adopted by the manager). Every transition emits `runtime.status`. |
-| FR-BE-RUN-2 | P0 | PH2 | **Start.** Under the maintenance gate, launch `setsid bash -c 'exec $CMD > >(tee -a "$PROGRAM_LOG" >/proc/1/fd/1) 2>&1'` with cwd `COMFYUI_PATH` and the container env (`CMD` default in `05-container.md` §5). Write `/tmp/python_process.pid` with the pid **and** the process start time. Refuse when the state is `Starting`, `Running` or `External`. **Why:** output stays in the RunPod container log exactly as before, and a manager crash can never break ComfyUI's stdout. |
+| FR-BE-RUN-2 | P0 | PH2 | **Start.** Under the maintenance gate, launch Bash in a new session with cwd `COMFYUI_PATH` and the container env (`CMD` default in `05-container.md` §5). Record the PID and start time in `/tmp/python_process.pid` before releasing Bash to run `exec $CMD > >(tee -a "$PROGRAM_LOG" >/proc/1/fd/1) 2>&1` (D-43). Refuse when the state is `Starting`, `Running` or `External`. **Why:** output stays in the RunPod container log and a manager crash leaves ComfyUI's stdout intact. |
 | FR-BE-RUN-3 | P0 | PH2 | **Readiness.** Poll `GET http://127.0.0.1:8188/system_stats` every 1 s until it returns 200 (→ `Running`) or `COMFY_READY_TIMEOUT_SECS` passes (default 600) → `Crashed` with reason `ready_timeout`. The process is not killed. |
 | FR-BE-RUN-4 | P0 | PH2 | **Stop.** Under the gate, send SIGTERM to the process group, wait up to 10 s, then SIGKILL the group. Remove the pid file. `External` cannot be stopped: return code `external_runtime`. |
 | FR-BE-RUN-5 | P0 | PH2 | **Restart** = stop + start under **one** gate acquisition. When the state is `Stopped` or `Crashed`, restart means start. |
@@ -57,7 +57,7 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 | FR-BE-WS-1 | P0 | PH2 | One WebSocket at `/api/v1/ws`. Server → client typed events (`04-contracts.md` §4). The first message is `hello`. |
 | FR-BE-WS-2 | P0 | PH2 | **Per-session isolation.** Each socket has a bounded queue (1,024 events). An overflowing session gets a `resync` event and its queue is cleared. One slow or broken socket never blocks the others (fixes legacy broadcast loop). |
 | FR-BE-WS-3 | P0 | PH2 | **Keep-alive.** Protocol ping every 25 s. Close the session after 2 missed pongs. **Why:** the RunPod/Cloudflare proxy drops idle connections at about 100 s. |
-| FR-BE-WS-4 | P0 | PH2 | Progress events are coalesced to ≤ 4 Hz per job. Status events are never dropped, except as part of a `resync`. |
+| FR-BE-WS-4 | P0 | PH2 | Status events are never dropped, except as part of a `resync`. Progress events are coalesced to ≤ 4 Hz per job once the queue exists in PH3 (D-42). |
 
 ## 6. Model catalog, OTA (FR-BE-CAT)
 
@@ -131,7 +131,7 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
-| FR-BE-LEG-1 | P0 | PH2 | Serve **LEG-1** (`GET /api/checkcuda`) on both listeners. Answer in ≤ 1 s from cached probe values (FR-BE-SYS-2). While the probe is pending, `cuda` = NVML found ≥ 1 GPU and `pytorch_version` = `""`. PH1 serves fixed values until then (D-36). |
+| FR-BE-LEG-1 | P0 | PH2 | Serve **LEG-1** (`GET /api/checkcuda`) on both listeners. Answer in ≤ 1 s from cached probe values (FR-BE-SYS-2). While the probe is pending, `cuda` = NVML found ≥ 1 GPU and `pytorch_version` = `""`. PH1 used fixed values (D-36). |
 | FR-BE-LEG-2 | P0 | PH4 | Serve **LEG-2/LEG-3** (custom-node jobs) on both listeners, backed by FR-BE-NODE. |
 | FR-BE-LEG-3 | P0 | PH3 | Serve **LEG-4** (`POST /api/import_models`) on both listeners, backed by FR-BE-DL-1(c). |
 | FR-BE-LEG-4 | P0 | PH2 | No other legacy route or `/ws/{client_id}` is served. They return 404 (D-7). |

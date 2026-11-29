@@ -1,0 +1,118 @@
+{
+  "job": {
+    "id": "1",
+    "name": "A model",
+    "url_redacted": "https://example.invalid/model.safetensors",
+    "category": "checkpoints",
+    "provider": "direct",
+    "engine": "aria2",
+    "state": "downloading",
+    "file_name": "model.safetensors",
+    "dest_rel": "ckpts/model.safetensors",
+    "bytes_done": 5,
+    "bytes_total": 10,
+    "speed_bps": 5,
+    "eta_s": 1,
+    "estimated": false,
+    "verified": null,
+    "created_ms": 123,
+    "updated_ms": 456,
+    "attempts": 1
+  },
+  "batch": {
+    "created": 1,
+    "skipped": 1,
+    "results": [
+      {
+        "url": "https://example.invalid/model.safetensors",
+        "result": "created",
+        "job_id": "1"
+      },
+      {
+        "url": "https://example.invalid/model.safetensors",
+        "result": "duplicate",
+        "job_id": "1"
+      }
+    ]
+  },
+  "settings": {
+    "credentials": {
+      "civitai": {
+        "state": "unset"
+      },
+      "huggingface": {
+        "state": "runtime"
+      }
+    },
+    "auth_enabled": false
+  },
+  "legacy": {
+    "status": "received",
+    "message": "Import Models request received."
+  },
+  "events": [
+    {
+      "seq": 1,
+      "type": "catalog.updated",
+      "data": {
+        "source": "cache",
+        "fetched_at_ms": 123
+      }
+    },
+    {
+      "seq": 2,
+      "type": "download.updated",
+      "data": {
+        "id": "1",
+        "name": "A model",
+        "url_redacted": "https://example.invalid/model.safetensors",
+        "category": "checkpoints",
+        "provider": "direct",
+        "engine": "aria2",
+        "state": "downloading",
+        "file_name": "model.safetensors",
+        "dest_rel": "ckpts/model.safetensors",
+        "bytes_done": 5,
+        "bytes_total": 10,
+        "speed_bps": 5,
+        "eta_s": 1,
+        "estimated": false,
+        "verified": null,
+        "created_ms": 123,
+        "updated_ms": 456,
+        "attempts": 1
+      }
+    },
+    {
+      "seq": 3,
+      "type": "download.progress",
+      "data": {
+        "id": "1",
+        "bytes_done": 5,
+        "bytes_total": 10,
+        "speed_bps": 5,
+        "eta_s": 1,
+        "estimated": false
+      }
+    },
+    {
+      "seq": 4,
+      "type": "download.removed",
+      "data": {
+        "id": "1"
+      }
+    },
+    {
+      "seq": 5,
+      "type": "token.required",
+      "data": {
+        "provider": "huggingface",
+        "reason": "rejected",
+        "job_id": "2",
+        "name": "A model",
+        "url_redacted": "https://huggingface.co/test/model/resolve/main/weights",
+        "category": "unet"
+      }
+    }
+  ]
+}

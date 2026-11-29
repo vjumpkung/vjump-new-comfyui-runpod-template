@@ -1,9 +1,12 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::v1::{DiskInfo, GpuInfo, LogLine, RuntimeStatus, TorchProbe};
+use crate::v1::{
+    CatalogUpdated, DiskInfo, DownloadJob, DownloadProgress, DownloadRemoved, GpuInfo, LogLine,
+    RuntimeStatus, TokenRequired, TorchProbe,
+};
 
-/// Event payloads sent during PH2.
+/// Event payloads sent over the v1 WebSocket.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, TS)]
 #[serde(tag = "type", content = "data", rename_all = "snake_case")]
 pub enum WsEvent {
@@ -23,6 +26,21 @@ pub enum WsEvent {
     /// Quick tunnel status changed.
     #[serde(rename = "tunnel.updated")]
     TunnelUpdated(TunnelUpdate),
+    /// A new catalog snapshot is available.
+    #[serde(rename = "catalog.updated")]
+    CatalogUpdated(CatalogUpdated),
+    /// Download creation or state transition.
+    #[serde(rename = "download.updated")]
+    DownloadUpdated(DownloadJob),
+    /// Coalesced download byte and speed update.
+    #[serde(rename = "download.progress")]
+    DownloadProgress(DownloadProgress),
+    /// A download was removed.
+    #[serde(rename = "download.removed")]
+    DownloadRemoved(DownloadRemoved),
+    /// A download requires a provider credential.
+    #[serde(rename = "token.required")]
+    TokenRequired(TokenRequired),
 }
 
 /// One WebSocket frame with a per-session cursor.

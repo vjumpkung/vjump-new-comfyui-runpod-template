@@ -38,11 +38,12 @@ Layout follows DESIGN.md §Layout and §Navigation. It **replaces** the portable
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
 | FR-FE-SHELL-1 | P0 | PH2 | **Header.** 64 px tall, sticky, translucent page colour (80 %) with a 12 px backdrop blur (DESIGN.md §Navigation, D-35), with a bottom Hairline. Left: wordmark "Resource Manager". Right: nav links, a short vertical hairline, the runtime status chip with Start/Stop/Restart (portable TopBar pattern), and the theme toggle (40 px outlined circle). |
-| FR-FE-SHELL-2 | P0 | PH2 | **Pages:** Overview, ComfyUI, Models, Custom nodes, Outputs, Settings. On desktop the active link is semibold with the **yellow marker**. Below 768 px a second header row spreads the links as pill tabs, and the active tab fills yellow with ink text. There is no hamburger menu. |
+| FR-FE-SHELL-2 | P0 | PH2 | **Pages:** Overview, ComfyUI, Models, Custom nodes, Outputs, Settings. On desktop the active link is semibold with the **yellow marker**. Below 1024 px a second header row spreads the links as pill tabs and scrolls horizontally when needed. The active tab fills yellow with ink text. There is no hamburger menu (D-54). |
 | FR-FE-SHELL-3 | P0 | PH2 | **Content column** at most 64rem, with 20 px gutters (32 px from 640 px up). Section gaps follow DESIGN.md spacing. |
 | FR-FE-SHELL-4 | P0 | PH2 | **Feedback.** Toasts (shadcn Sonner) for action results. Dialogs (shadcn Dialog / AlertDialog) for confirmation, token-required and name conflicts. Token and conflict feedback follows the affected actions in PH3 (D-42). Each list has its own empty, loading and error state. There is never an endless spinner: every failed load shows an error and a Retry button (fixes legacy). |
 | FR-FE-SHELL-5 | P0 | PH2 | **Connection banner.** While the WS is reconnecting, a callout says so. After reconnecting, the stores resync silently. |
 | FR-FE-SHELL-6 | P1 | PH5 | **Hash routes** (`#/models`, `#/nodes`, …): the page survives a reload and can be linked. Implemented with a `hashchange` listener in `shared/lib` (no router library, D-31). |
+| FR-FE-SHELL-7 | P1 | PH6 | **Scroll to top.** Use the fixed 44 px yellow button in DESIGN.md once the page is scrolled more than 400 px. Activation focuses the page title and scrolls to the top. Use instant scrolling when the user prefers reduced motion. |
 
 ## 4. Screens
 

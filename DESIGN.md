@@ -565,7 +565,7 @@ Compact, outlined and quiet, with colour arriving only on interaction.
 
 - **Header:** Sticky, translucent and blurred, with a bottom Hairline. A landscape logo sits left, with links and actions right.
 - **Desktop Links:** Nav style in Soft Pencil, turning foreground on hover. The active link goes semibold with a yellow marker. A short vertical hairline separates links from actions.
-- **Mobile:** There is no hamburger menu. Below 768px, a second header row spreads the links evenly as pills. The active tab fills Highlighter Yellow with ink text, and the others wash on hover.
+- **Compact navigation:** Below 1024px, a second header row spreads the links as pills. The row scrolls horizontally when needed. The active tab fills Highlighter Yellow with ink text, and the others wash on hover.
 - **Search Trigger:** A pill in the header with an icon, a label and a keyboard hint, collapsing to an icon-only 40px circle on small screens.
 - **Footer:** Note Card fill with a top Hairline, holding brand text, text links and 40px social controls. It stacks and centres below 768px.
 - **Skip Link:** Hidden until focused, then a yellow pill with ink text at the top left.

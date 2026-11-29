@@ -10,7 +10,7 @@
 | PH3 | Downloads and catalog slice | Approved | 2026-11-29 |
 | PH4 | Custom nodes slice | Approved | 2026-11-29 |
 | PH5 | Outputs, settings, access, i18n, P1 features | Approved | 2026-11-29 |
-| PH6 | Hardening, acceptance, release | **Current — in progress** | — |
+| PH6 | Hardening, acceptance, release | **Awaiting approval** | — |
 
 Statuses: `Current — not started`, `Current — in progress`, `Awaiting approval`, `Approved`, `Blocked`, `Dropped` (a phase removed by a `D-n`). The agent sets `Awaiting approval` when it reports. Only after the user's explicit approval does it set `Approved` with the date, and the next phase to `Current — not started`.
 
@@ -113,7 +113,7 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
 
 ### PH6 — Hardening, acceptance, release
 
-**Scope:** NFR-SEC-9/10, NFR-COMPAT-1/3, FR-FE-A11Y-2, FR-IMG-8/9, FR-CI-9/10, README user guide (RunPod and VastAI template setup, env table, ports, security notes, accessibility statement).
+**Scope:** NFR-SEC-9/10, NFR-COMPAT-1/3, FR-FE-A11Y-2, FR-IMG-8/9, FR-CI-9/10, FR-FE-SHELL-7, README user guide (RunPod and VastAI template setup, env table, ports, security notes, accessibility statement), and the browser audit fixes recorded in D-54.
 **Exit criteria:**
 1. The full browser matrix (`03-frontend.md` §1) passes against the release candidate image.
 2. Security review findings are closed.
@@ -129,6 +129,8 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
   - Below-threshold hardening notes: `.dockerignore` now excludes `**/.env*`. Third-party wheels and the cloudflared `.deb` are not hash-checked, and two base images are tag-pinned. The `docker` job holds `packages: write` on same-repo PRs. Logout does not revoke sessions. Child processes inherit the manager's environment (NFR-SEC-8).
 - **Checks.** `cargo xtask check` passed 13 steps on Windows. ShellCheck was skipped there, but the six `docker/` scripts passed ShellCheck in a container. actionlint was clean. `cargo xtask release-notes` rendered from real values. The `release` job runs only on a real tag.
 - **Criteria 3 and 4** are user actions (checklist below).
+
+**Release follow-up (2026-11-30).** The owner reported testing `edge` and requested `v1.0.0` after the UI fixes. Chrome DevTools recorded CLS under 0.01 on Models at 390 and 1440 px and Overview at 390 px. The dark runtime badge and hovered trigger measured 7.15:1 and 7.60:1. The header fit at 768 px in English and 1024 px in Thai. Scroll to top passed keyboard and reduced-motion checks (D-54).
 
 **User-run acceptance checklist (exit criterion 3).** The user pays for and starts the pods. The agent does not.
 

@@ -8,8 +8,8 @@
 | PH1 | Foundations | Approved | 2026-11-29 |
 | PH2 | Runtime and system slice | Approved | 2026-11-29 |
 | PH3 | Downloads and catalog slice | Approved | 2026-11-29 |
-| PH4 | Custom nodes slice | **Current — in progress** | — |
-| PH5 | Outputs, settings, access, i18n, P1 features | Blocked | — |
+| PH4 | Custom nodes slice | Approved | 2026-11-29 |
+| PH5 | Outputs, settings, access, i18n, P1 features | **Current — in progress** | — |
 | PH6 | Hardening, acceptance, release | Blocked | — |
 
 Statuses: `Current — not started`, `Current — in progress`, `Awaiting approval`, `Approved`, `Blocked`, `Dropped` (a phase removed by a `D-n`). The agent sets `Awaiting approval` when it reports. Only after the user's explicit approval does it set `Approved` with the date, and the next phase to `Current — not started`.
@@ -87,10 +87,23 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
 - The smoke image passed 58 checks, including LEG-2/3 on ports 8000 and 8010.
 - **Real-script run:** the runtime image ran with no GPU and `ENABLE_CF_TUNNEL=0`. It fetched `custom_script.sh` from `main` (`9c319f79`, sha256 `012fb892…653c`). The script waited on LEG-1, posted its 25-node default list to LEG-2, and polled LEG-3. It rendered its table and finished with `COMPLETED: Processed 25 custom node(s): 25 installed, 0 already installed, 0 failed.` and `restarted:false`. 12 items used `requirements.txt` and 13 used `none`. Nine protected lines were skipped, and `torch==2.10.0+cu130` and `numpy==2.2.6` stayed in place. Boot then reached `[start] ComfyUI`. ComfyUI exits without an NVIDIA driver, which is expected on a CPU-only host.
 
+**Phase-branch CI.** Commit `6fec748` on `ph4-custom-nodes` passed [branch CI](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/actions/runs/46256341136), [PR CI](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/actions/runs/46256346585) (including `legacy_replay_of_custom_script_sh`), and [PR Docker smoke](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/actions/runs/46256346531). See [PR #2](https://github.com/vjumpkung/vjump-new-comfyui-runpod-template/pull/2), stacked on PR #1.
+
 ### PH5 — Outputs, settings, access, i18n and P1 features
 
 **Scope:** FR-BE-OUT-1/2, FR-BE-LIB-1, FR-BE-SET-2, FR-BE-AUTH-1..3, FR-BE-SAFE-1, FR-BE-NODE-8/9, FR-BE-CAT-9, FR-BE-DL-19, FR-FE-BOOT-3, FR-FE-SHELL-6, FR-FE-RUN-3, FR-FE-MOD-7, FR-FE-NOD-4, FR-FE-OUT-1/2, FR-FE-SET-3/5, FR-FE-I18N-2, FR-CI-6, NFR-PERF-5, NFR-OBS-3.
 **Exit criteria:** zip streaming starts in ≤ 1 s on a 5 GB fixture folder. With auth on: the UI, API and WS reject requests without a session, and the loopback LEG still works. The Thai locale passes the FR-FE-I18N-2 Thai checks in Chrome and Firefox. The E2E job is green on Chromium and Firefox.
+
+**Local verification (2026-11-29).**
+
+- The release server began a ZIP64 response in 37.6 ms for a fully allocated
+  5 GiB fixture and streamed the full archive at 959.4 MiB/s.
+- Authenticated smoke managers rejected unauthenticated UI, assets, API and
+  WS requests while LEG-1 answered on each loopback listener.
+- The local Playwright suite passed on Chromium and Firefox, including Thai
+  shaping, wrapping, browser IME input and clipboard paste.
+- `cargo xtask check` passed 13 steps on Windows. ShellCheck was skipped,
+  and the CPU-only Docker smoke suite passed all 58 checks.
 
 ### PH6 — Hardening, acceptance, release
 

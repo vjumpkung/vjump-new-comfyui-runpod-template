@@ -315,6 +315,26 @@ else
 fi
 expect_status "GET $LOOPBACK/api/checkcuda is 200 within 1s" 200 "$LOOPBACK/api/checkcuda" --max-time 1
 
+# --- LEG-2/LEG-3 custom-node routes on both listeners (FR-BE-LEG-2) ----------
+# Cheap checks only: nothing is installed here.
+for base in "$PUBLIC" "$LOOPBACK"; do
+  fetch nodes_list "$base/api/install_custom_node"
+  if [[ "$CODE" == "200" && "$(tr -d '[:space:]' <"$WORK/nodes_list.b")" == "[]" ]]; then
+    pass "GET $base/api/install_custom_node is 200 with an empty list"
+  else
+    fail "GET $base/api/install_custom_node is 200 with an empty list (got $CODE)"
+  fi
+  fetch nodes_missing "$base/api/install_custom_node/00000000000000000000000000000000"
+  if [[ "$CODE" == "404" ]] && json_has_keys "$WORK/nodes_missing.b" detail; then
+    pass "GET $base/api/install_custom_node/<unknown id> is 404 with a detail"
+  else
+    fail "GET $base/api/install_custom_node/<unknown id> is 404 with a detail (got $CODE)"
+  fi
+  expect_status "POST $base/api/install_custom_node with both urls and url is 422" 422 \
+    "$base/api/install_custom_node" -X POST -H 'content-type: application/json' \
+    --data '{"urls":["https://github.com/octocat/Hello-World.git"],"url":"https://github.com/octocat/Hello-World.git"}'
+done
+
 # --- PH2 runtime lifecycle -------------------------------------------------
 expect_status "POST /runtime/stop is 202" 202 "$RUNTIME/stop" -X POST
 require "runtime reaches stopped" wait_for_state stopped

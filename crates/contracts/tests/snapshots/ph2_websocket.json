@@ -1,0 +1,90 @@
+[
+  {
+    "seq": 1,
+    "type": "hello",
+    "data": {
+      "server_version": "0.1.0",
+      "auth_enabled": false,
+      "runtime": {
+        "state": "stopped",
+        "since_ms": 122
+      },
+      "log_next_seq": 17,
+      "log_epoch": "fixture-epoch"
+    }
+  },
+  {
+    "seq": 2,
+    "type": "runtime.status",
+    "data": {
+      "state": "running",
+      "pid": 234,
+      "since_ms": 124
+    }
+  },
+  {
+    "seq": 3,
+    "type": "log.lines",
+    "data": {
+      "lines": [
+        {
+          "seq": 17,
+          "ts_ms": 1700000100000,
+          "text": "ready",
+          "replace_last": false
+        },
+        {
+          "seq": 18,
+          "ts_ms": 1700000100010,
+          "text": "progress",
+          "replace_last": true
+        }
+      ]
+    }
+  },
+  {
+    "seq": 4,
+    "type": "system.updated",
+    "data": {
+      "gpus": [
+        {
+          "index": 0,
+          "name": "Fixture GPU",
+          "vram_total": 8589934592,
+          "vram_used": 1024,
+          "driver": "590.0"
+        }
+      ],
+      "disks": [
+        {
+          "mount": "/",
+          "free": 1024,
+          "total": 2048
+        }
+      ],
+      "torch": {
+        "state": "ok",
+        "cuda_available": true,
+        "torch_version": "2.10.0+cu130",
+        "cuda_version": "13.0",
+        "device_name": "Fixture GPU"
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "type": "tunnel.updated",
+    "data": {
+      "port": 8000,
+      "state": "up",
+      "url": "https://test.trycloudflare.com"
+    }
+  },
+  {
+    "seq": 6,
+    "type": "resync",
+    "data": {
+      "reason": "overflow"
+    }
+  }
+]

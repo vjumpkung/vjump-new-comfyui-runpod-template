@@ -52,6 +52,7 @@ COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY .cargo ./.cargo
 COPY crates ./crates
 COPY xtask ./xtask
+COPY resources ./resources
 
 # Declared after `cargo chef cook` so a new tag or commit does not bust the dependency layer.
 ARG IMAGE_TAG=unknown
@@ -168,8 +169,8 @@ WORKDIR /notebooks
 COPY docker/config.ini ./ComfyUI/user/__manager__/config.ini
 COPY docker/extra_model_paths.yaml ./ComfyUI/extra_model_paths.yaml
 
-# PH1 start.sh only runs the manager (D-36); the other boot scripts arrive in PH2.
-COPY docker/start.sh /notebooks/start.sh
+COPY --chmod=755 docker/start.sh docker/gpu_info.sh docker/start_process.sh docker/stop_process.sh /notebooks/
+COPY docker/scripts/gdown_driver.py /opt/vjump-manager/scripts/
 
 COPY --from=rust-builder /src/target/release/vjump-manager /opt/vjump-manager/bin/vjump-manager
 COPY --from=web-builder /src/web/dist /opt/vjump-manager/web/
@@ -195,22 +196,40 @@ CMD ["/bin/bash", "start.sh"]
 FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS smoke
 
 ARG DEBIAN_FRONTEND=noninteractive
+ARG VJ_SMOKE_HF=0
 
-RUN apt-get update && \
-    apt-get install --yes --no-install-recommends \
+# Use HTTPS before Ubuntu's ca-certificates package is installed.
+RUN --mount=type=bind,from=rust-chef,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/ubuntu-archive-ca.crt \
+    sed -i -E 's@http://(archive|security)\.ubuntu\.com/ubuntu/?@https://azure.archive.ubuntu.com/ubuntu/@g' /etc/apt/sources.list.d/ubuntu.sources && \
+    apt-get -o Acquire::https::CaInfo=/tmp/ubuntu-archive-ca.crt -o APT::Update::Error-Mode=any update && \
+    apt-get -o Acquire::https::CaInfo=/tmp/ubuntu-archive-ca.crt install --yes --no-install-recommends \
     aria2 \
     ca-certificates \
     curl \
     git \
-    python3 && \
+    nginx \
+    procps \
+    python3 \
+    tini && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* && \
     mkdir -p /notebooks
+
+# Optional CLI for the PH3 public-file check. The runtime Python layer is independent.
+RUN --mount=type=bind,from=uv,source=/uv,target=/usr/local/bin/uv \
+    --mount=type=cache,id=uv-cache,target=/root/.cache/uv \
+    if [ "${VJ_SMOKE_HF}" = 1 ]; then \
+      uv venv /opt/smoke-hf --python /usr/bin/python3 && \
+      uv pip install --python /opt/smoke-hf/bin/python huggingface_hub && \
+      ln -s /opt/smoke-hf/bin/hf /usr/local/bin/hf && hf version; \
+    fi
 
 COPY --from=rust-builder /src/target/release/vjump-manager /opt/vjump-manager/bin/vjump-manager
 COPY --from=web-builder /src/web/dist /opt/vjump-manager/web/
 RUN ln -s /opt/vjump-manager/bin/vjump-manager /usr/local/bin/vjump-manager
 
-# PH1 smoke image copies only files that exist (D-36); fake_comfy.py arrives in PH2.
-COPY docker/test/smoke.sh /opt/smoke/smoke.sh
+COPY docker/nginx_comfyui_conf.conf /etc/nginx/sites-enabled/nginx_comfyui_conf.conf
+COPY --chmod=755 docker/start.sh docker/gpu_info.sh docker/start_process.sh docker/stop_process.sh /notebooks/
+COPY docker/scripts/gdown_driver.py /opt/vjump-manager/scripts/
+COPY docker/test/smoke.sh docker/test/fake_comfy.py docker/test/download_fixture.py /opt/smoke/
 
 CMD ["/bin/bash", "/opt/smoke/smoke.sh"]

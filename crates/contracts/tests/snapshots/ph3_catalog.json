@@ -1,0 +1,39 @@
+{
+  "catalog": {
+    "source": "remote",
+    "fetched_at_ms": 123,
+    "warnings": 1,
+    "categories": [
+      {
+        "name": "Fixture",
+        "packs": [
+          {
+            "id": "0123456789abcdef",
+            "name": "Fixture pack",
+            "url": "https://example.invalid/models.json"
+          }
+        ]
+      }
+    ]
+  },
+  "preview": {
+    "pack": {
+      "id": "0123456789abcdef",
+      "name": "Fixture pack",
+      "url": "https://example.invalid/models.json"
+    },
+    "items": [
+      {
+        "name": "A model",
+        "url": "https://example.invalid/model.safetensors",
+        "type": "checkpoints"
+      }
+    ],
+    "invalid": [
+      {
+        "index": 1,
+        "reason": "invalid category"
+      }
+    ]
+  }
+}

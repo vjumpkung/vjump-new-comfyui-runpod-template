@@ -5,4 +5,6 @@
 
 #![warn(missing_docs)]
 
+pub mod acquisition;
+pub mod comfy_runtime;
 pub mod shared;

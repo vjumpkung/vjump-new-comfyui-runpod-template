@@ -1,0 +1,42 @@
+{
+  "runtimes": [
+    {
+      "state": "stopped",
+      "since_ms": 122
+    },
+    {
+      "state": "running",
+      "pid": 234,
+      "since_ms": 124
+    },
+    {
+      "state": "crashed",
+      "since_ms": 123,
+      "last_exit": {
+        "signal": 9,
+        "reason": "exited"
+      },
+      "last_lines": [
+        "stopped by fixture"
+      ]
+    }
+  ],
+  "logs": {
+    "lines": [
+      {
+        "seq": 17,
+        "ts_ms": 1700000100000,
+        "text": "ready",
+        "replace_last": false
+      },
+      {
+        "seq": 18,
+        "ts_ms": 1700000100010,
+        "text": "progress",
+        "replace_last": true
+      }
+    ],
+    "first_seq": 17,
+    "next_seq": 19
+  }
+}

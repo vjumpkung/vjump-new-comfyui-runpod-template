@@ -1,29 +1,219 @@
-import { useEffect } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
+import { ConflictDialog } from '@/features/models/conflict-dialog'
+import { downloadUrl, providerForUrl } from '@/features/models/model-input'
+import { conflictChoices, tokenRequired } from '@/features/models/submission-errors'
+import { TokenDialog } from '@/features/models/token-dialog'
+import { useTokenPrompts } from '@/features/models/token-prompts'
+import { ServiceLinks, StorageDetails, SystemDetails } from '@/features/overview/system-panels'
+import { LogViewer } from '@/features/runtime/log-viewer'
+import { RuntimeControls, RuntimeDetail } from '@/features/runtime/runtime-controls'
+import { runtimeError } from '@/features/runtime/runtime-model'
+import { Credentials } from '@/features/settings/credentials'
+import { About, Appearance } from '@/features/settings/settings-panels'
+import type { ConflictPolicy } from '@/shared/api/contracts/ConflictPolicy'
+import type { DownloadRequest } from '@/shared/api/contracts/DownloadRequest'
+import { ApiError } from '@/shared/api/http'
+import { createDownload } from '@/shared/api/models'
+import { t } from '@/shared/i18n/t'
 import { applyTheme, useResolvedTheme } from '@/shared/lib/theme'
+import { Alert, AlertDescription } from '@/shared/ui/alert'
+import { Empty } from '@/shared/ui/empty'
+import { Section } from '@/shared/ui/section'
+import { Toaster } from '@/shared/ui/sonner'
 
-import { Header } from './shell/header'
+import { useConnection, type ManagerState } from './manager-state'
+import { ModelsPage } from './models-page'
+import { Header, type Page } from './shell/header'
+import { LoadState } from './shell/load-state'
 
-/** Tells `public/boot.js` and the index.html loading state that the app is running. */
+/** Tells the plain DOM boot script and its loading state that the app is running. */
 function signalMounted() {
   document.documentElement.dataset.appMounted = 'true'
   window.dispatchEvent(new Event('app:mounted'))
 }
 
-/** The app shell: header and the (still empty) page body. */
-export function App() {
+export function App({ manager }: { manager: ManagerState }) {
+  const [page, setPage] = useState<Page>('overview')
+  const [conflict, setConflict] = useState<{
+    request: DownloadRequest
+    choices: ConflictPolicy[]
+  }>()
+  const submitRef = useRef<HTMLButtonElement>(null)
   const theme = useResolvedTheme()
+  const { status, authEnabled } = useConnection()
+  const pollInterval = status === 'reconnecting' ? 5_000 : false
+  const runtime = useQuery({ ...manager.runtime, refetchInterval: pollInterval })
+  const system = useQuery({
+    ...manager.system,
+    enabled: page === 'overview' || page === 'settings' || page === 'models',
+    refetchInterval: pollInterval,
+  })
+  const links = useQuery({
+    ...manager.links,
+    enabled: page === 'overview',
+    refetchInterval: pollInterval,
+  })
+  const logs = useQuery({
+    ...manager.logs,
+    enabled: page === 'comfyui',
+    refetchInterval: pollInterval,
+  })
+  const settings = useQuery({
+    ...manager.settings,
+    enabled: page === 'settings',
+    refetchInterval: pollInterval,
+  })
+  const download = useMutation({ mutationFn: submitDownload })
+  const lifecycle = useMutation({
+    mutationFn: manager.runAction,
+    onSuccess: (_, action) => {
+      toast.success(t(`runtime.${action}.sent`))
+    },
+    onError: (error) => {
+      toast.error(runtimeError(error))
+      void runtime.refetch()
+    },
+  })
+  const runtimeProps = { status: runtime.data, pending: lifecycle.isPending, run: lifecycle.mutate }
+  const disks = system.data?.disks
+  const volume = disks?.find(({ mount }) => mount !== '/') ?? disks?.[0]
+
+  async function submitDownload(request: DownloadRequest): Promise<void> {
+    try {
+      const { result } = await createDownload(request)
+      toast.success(result)
+      void manager.reloadDownloads()
+    } catch (error) {
+      const choices = conflictChoices(error)
+      const url = downloadUrl(request.url)
+      const demand = tokenRequired(error, url && providerForUrl(url))
+      if (choices) {
+        setConflict({ request, choices })
+      } else if (demand) {
+        const { job_id: id, ...prompt } = demand
+        useTokenPrompts.getState().enqueue(prompt, {
+          key: id ?? 'custom-url',
+          run: () => (id ? manager.runDownloadAction(id, 'retry') : submitDownload(request)),
+        })
+        void manager.reloadDownloads()
+      } else {
+        toast.error(
+          error instanceof ApiError && error.code === 'invalid'
+            ? t('models.custom.invalidRequest')
+            : t('error.generic'),
+        )
+      }
+    }
+  }
 
   useEffect(() => {
     applyTheme(theme)
   }, [theme])
-
   useEffect(signalMounted, [])
 
   return (
     <>
-      <Header />
-      <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14" />
+      <a href="#main-content" className="skip-link">
+        {t('app.skip')}
+      </a>
+      <Header page={page} onNavigate={setPage} runtime={runtimeProps} />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 py-10 sm:px-8 sm:py-14"
+      >
+        {status === 'reconnecting' && (
+          <Alert role="status">
+            <AlertDescription>{t('app.reconnecting')}</AlertDescription>
+          </Alert>
+        )}
+        <h1 className="text-headline">{t(`page.${page}`)}</h1>
+        {page === 'overview' && (
+          <>
+            <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <Section title={t('system.title')}>
+                <LoadState query={system} section={t('system.title')}>
+                  {(data) => <SystemDetails system={data} authEnabled={authEnabled} />}
+                </LoadState>
+              </Section>
+              <Section title={t('storage.title')}>
+                <LoadState query={system} section={t('storage.title')}>
+                  {({ disks }) => <StorageDetails disks={disks} />}
+                </LoadState>
+              </Section>
+            </div>
+            <Section title={t('services.title')}>
+              <LoadState query={links} section={t('services.title')}>
+                {(data) => <ServiceLinks links={data} />}
+              </LoadState>
+            </Section>
+          </>
+        )}
+        {page === 'comfyui' && (
+          <>
+            <Section title={t('runtime.title')}>
+              <LoadState query={runtime} section={t('runtime.title')}>
+                {(data) => (
+                  <>
+                    <RuntimeControls {...runtimeProps} />
+                    <RuntimeDetail status={data} />
+                  </>
+                )}
+              </LoadState>
+            </Section>
+            <LogViewer
+              loading={logs.isPending}
+              failed={logs.isError}
+              retry={() => void logs.refetch()}
+            />
+          </>
+        )}
+        {page === 'settings' && (
+          <>
+            <Section title={t('settings.credentials')}>
+              <LoadState query={settings} section={t('settings.credentials')}>
+                {({ credentials }) => (
+                  <Credentials presence={credentials} reload={manager.reloadSettings} />
+                )}
+              </LoadState>
+            </Section>
+            <Section title={t('settings.appearance')}>
+              <Appearance />
+            </Section>
+            <Section title={t('settings.about')}>
+              <LoadState query={system} section={t('settings.about')}>
+                {({ versions }) => <About versions={versions} />}
+              </LoadState>
+            </Section>
+          </>
+        )}
+        {page === 'models' && (
+          <ModelsPage
+            manager={manager}
+            pollInterval={pollInterval}
+            submit={download.mutate}
+            pending={download.isPending}
+            submitRef={submitRef}
+            free={volume?.free}
+          />
+        )}
+        {(page === 'nodes' || page === 'outputs') && <Empty>{t('app.placeholder')}</Empty>}
+      </main>
+      <ConflictDialog
+        choices={conflict?.choices}
+        choose={(on_conflict) => {
+          if (!conflict) return
+          setConflict(undefined)
+          download.mutate({ ...conflict.request, on_conflict })
+        }}
+        dismiss={() => setConflict(undefined)}
+        finalFocus={submitRef}
+      />
+      <TokenDialog reloadSettings={manager.reloadSettings} suspended={Boolean(conflict)} />
+      <Toaster label={t('app.notifications')} />
     </>
   )
 }

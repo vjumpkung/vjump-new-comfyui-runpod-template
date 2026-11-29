@@ -31,7 +31,7 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
 | FR-BE-RUN-1 | P0 | PH2 | **Lifecycle** `Stopped → Starting → Running → Stopping → Stopped`, plus `Crashed` (exited unexpectedly) and `External` (port 8188 answers, but the process was neither started nor adopted by the manager). Every transition emits `runtime.status`. |
-| FR-BE-RUN-2 | P0 | PH2 | **Start.** Under the maintenance gate, launch `setsid bash -c 'exec $CMD > >(tee -a "$PROGRAM_LOG" >/proc/1/fd/1) 2>&1'` with cwd `COMFYUI_PATH` and the container env (`CMD` default in `05-container.md` §5). Write `/tmp/python_process.pid` with the pid **and** the process start time. Refuse when the state is `Starting`, `Running` or `External`. **Why:** output stays in the RunPod container log exactly as before, and a manager crash can never break ComfyUI's stdout. |
+| FR-BE-RUN-2 | P0 | PH2 | **Start.** Under the maintenance gate, launch Bash in a new session with cwd `COMFYUI_PATH` and the container env (`CMD` default in `05-container.md` §5). Record the PID and start time in `/tmp/python_process.pid` before releasing Bash to run `exec $CMD > >(tee -a "$PROGRAM_LOG" >/proc/1/fd/1) 2>&1` (D-43). Refuse when the state is `Starting`, `Running` or `External`. **Why:** output stays in the RunPod container log and a manager crash leaves ComfyUI's stdout intact. |
 | FR-BE-RUN-3 | P0 | PH2 | **Readiness.** Poll `GET http://127.0.0.1:8188/system_stats` every 1 s until it returns 200 (→ `Running`) or `COMFY_READY_TIMEOUT_SECS` passes (default 600) → `Crashed` with reason `ready_timeout`. The process is not killed. |
 | FR-BE-RUN-4 | P0 | PH2 | **Stop.** Under the gate, send SIGTERM to the process group, wait up to 10 s, then SIGKILL the group. Remove the pid file. `External` cannot be stopped: return code `external_runtime`. |
 | FR-BE-RUN-5 | P0 | PH2 | **Restart** = stop + start under **one** gate acquisition. When the state is `Stopped` or `Crashed`, restart means start. |
@@ -57,7 +57,7 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 | FR-BE-WS-1 | P0 | PH2 | One WebSocket at `/api/v1/ws`. Server → client typed events (`04-contracts.md` §4). The first message is `hello`. |
 | FR-BE-WS-2 | P0 | PH2 | **Per-session isolation.** Each socket has a bounded queue (1,024 events). An overflowing session gets a `resync` event and its queue is cleared. One slow or broken socket never blocks the others (fixes legacy broadcast loop). |
 | FR-BE-WS-3 | P0 | PH2 | **Keep-alive.** Protocol ping every 25 s. Close the session after 2 missed pongs. **Why:** the RunPod/Cloudflare proxy drops idle connections at about 100 s. |
-| FR-BE-WS-4 | P0 | PH2 | Progress events are coalesced to ≤ 4 Hz per job. Status events are never dropped, except as part of a `resync`. |
+| FR-BE-WS-4 | P0 | PH2 | Status events are never dropped, except as part of a `resync`. Progress events are coalesced to ≤ 4 Hz per job once the queue exists in PH3 (D-42). |
 
 ## 6. Model catalog, OTA (FR-BE-CAT)
 
@@ -72,6 +72,8 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 | FR-BE-CAT-7 | P0 | PH3 | **Preview.** `GET /api/v1/catalog/packs/{id}` fetches the pack's resource list (limits: 2 MiB, 10 s, at most 2,000 items) and returns its items. The list is cached by URL for 10 min. Invalid items are reported, not fatal. |
 | FR-BE-CAT-8 | P0 | PH3 | **Manual refresh.** `POST /api/v1/catalog/refresh` bypasses the TTL and emits `catalog.updated`. |
 | FR-BE-CAT-9 | P1 | PH5 | Preview shows each item's size from a `HEAD` request, or the HF/CivitAI API, with at most 8 requests at a time. Items whose target file already exists are marked `present`. |
+
+PH3 keeps pack URLs with private query data in memory and omits them from the disk cache. A resource list containing a private download URL stays in memory for its cache lifetime. Public previews keep an opaque fragment on redacted URLs so selections still identify the corresponding entries (D-45).
 
 ## 7. Downloads (FR-BE-DL)
 
@@ -96,6 +98,10 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 | FR-BE-DL-17 | P0 | PH3 | **Export** the history (or selected ids) as a resource list `[{name,url,type}]`, the legacy export format. |
 | FR-BE-DL-18 | P0 | PH3 | **`PRE_DOWNLOAD_MODEL_URL`.** `start.sh` calls `vjump-manager downloads import "$PRE_DOWNLOAD_MODEL_URL"`, which imports the list once per boot (replaces `pre_download_model.py`, D-21). |
 | FR-BE-DL-19 | P1 | PH5 | Global bandwidth cap (`aria2.changeGlobalOption max-overall-download-limit`), set at runtime from Settings. |
+
+The HF fallback passes the Bearer header to aria2 through RPC. The transfer uses a per-job loopback relay that forwards credentials to the original HTTPS HF origin and strips them permanently on an origin change (D-44).
+
+Direct URLs with opaque query data and Drive URLs with a resource key stay in memory. If restart interrupts one of these jobs, the queue records `cancelled_by_restart` and the original URL can be resubmitted (D-45).
 
 ## 8. Custom nodes (FR-BE-NODE)
 
@@ -131,7 +137,7 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
-| FR-BE-LEG-1 | P0 | PH2 | Serve **LEG-1** (`GET /api/checkcuda`) on both listeners. Answer in ≤ 1 s from cached probe values (FR-BE-SYS-2). While the probe is pending, `cuda` = NVML found ≥ 1 GPU and `pytorch_version` = `""`. PH1 serves fixed values until then (D-36). |
+| FR-BE-LEG-1 | P0 | PH2 | Serve **LEG-1** (`GET /api/checkcuda`) on both listeners. Answer in ≤ 1 s from cached probe values (FR-BE-SYS-2). While the probe is pending, `cuda` = NVML found ≥ 1 GPU and `pytorch_version` = `""`. PH1 used fixed values (D-36). |
 | FR-BE-LEG-2 | P0 | PH4 | Serve **LEG-2/LEG-3** (custom-node jobs) on both listeners, backed by FR-BE-NODE. |
 | FR-BE-LEG-3 | P0 | PH3 | Serve **LEG-4** (`POST /api/import_models`) on both listeners, backed by FR-BE-DL-1(c). |
 | FR-BE-LEG-4 | P0 | PH2 | No other legacy route or `/ws/{client_id}` is served. They return 404 (D-7). |

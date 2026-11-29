@@ -19,7 +19,7 @@
 
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
-| NFR-PERF-1 | P0 | PH2 | Manager idle: < 1 % of one core, RSS < 150 MiB with 10,000 log lines and 500 jobs. |
+| NFR-PERF-1 | P0 | PH2 | Manager idle: < 1 % of one core, RSS < 150 MiB with 10,000 log lines. Repeat with 500 jobs once the real queue exists in PH3 (D-42). |
 | NFR-PERF-2 | P0 | PH2 | p95 latency < 100 ms for every snapshot `GET` (loopback, excluding network). LEG-1 answers in ≤ 1 s, always. |
 | NFR-PERF-3 | P0 | PH3 | Download throughput is at least that of the legacy aria2 flags (`-x 8 -s 8 -k 1M`) for Direct and CivitAI. The hf CLI matches the legacy hf path. |
 | NFR-PERF-4 | P0 | PH1 | Web budgets as FR-FE-PERF-1. |

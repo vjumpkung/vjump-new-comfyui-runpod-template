@@ -1,7 +1,7 @@
 /*
  * Boot shell (FR-FE-BOOT-2). Plain ES2017 script: no modules, no imports, not part of the
  * app bundle. It runs before the app and
- *   1. sets the first-paint theme from the system preference (class `dark` on <html>),
+ *   1. sets the first-paint theme from the saved or system preference (class `dark` on <html>),
  *   2. shows a failure panel when the bundle fails to download or parse, or when the app
  *      has not mounted after 10 seconds, and
  *   3. probes /api/v1/health on a failure to tell "server unreachable" from an app fault.
@@ -20,8 +20,19 @@
   var mountTimer = 0
   var failed = false
 
+  var theme
   try {
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) root.classList.add('dark')
+    theme = window.localStorage.getItem('resource-manager.theme')
+  } catch (error) {
+    // Storage is optional.
+  }
+  try {
+    if (
+      theme === 'dark' ||
+      (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    ) {
+      root.classList.add('dark')
+    }
   } catch (error) {
     // No matchMedia: keep the light default.
   }

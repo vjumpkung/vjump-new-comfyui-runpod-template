@@ -51,11 +51,13 @@ Every wire type is defined once in `crates/contracts`, and every shape has a JSO
 
 `/internal/v1/*` (loopback port only): POST `runtime/{start,stop,restart}`, GET `runtime/status`, POST `downloads/import` (`{url}`), used by the CLI (FR-BE-CFG-1).
 
+Loopback download import returns `202 {received}` once the list is validated and scheduled. Submit the public v1 import to get per-item admission results. The bundled catalog uses `fetched_at_ms: 0` when there is no fetch timestamp.
+
 ## 3. Key DTOs
 
 ```text
 SystemInfo    { platform:"runpod"|"vast"|"local", pod_id?, public_ip?, gpus:[{index,name,vram_total,vram_used,driver}],
-                cuda_driver?, torch:{state:"pending"|"ok"|"failed", cuda_available?, torch_version?, cuda_version?, device_name?},
+                gpu_reason?:"no_gpu", cuda_driver?, torch:{state:"pending"|"ok"|"failed", cuda_available?, torch_version?, cuda_version?, device_name?},
                 disks:[{mount,free,total}], versions:{manager,commit,image_tag?,comfyui_commit?,comfyui_date_ms?,python?},
                 secure_hint:"https"|"http" }
 ServiceLink   { service:"comfyui"|"jupyter"|"manager"|"nginx"|"tunnel", label, port, url?, kind:"absolute"|"same_host" }
@@ -79,7 +81,7 @@ Presence      { state:"unset"|"env"|"runtime" }
 
 | Type | `data` | Emitted when |
 |---|---|---|
-| `hello` | `{server_version, auth_enabled, runtime:RuntimeStatus, log_next_seq}` | On connect |
+| `hello` | `{server_version, auth_enabled, runtime:RuntimeStatus, log_next_seq, log_epoch?}` | On connect |
 | `resync` | `{reason:"overflow"\|"restart"}` | The session queue overflowed |
 | `runtime.status` | `RuntimeStatus` | Lifecycle change |
 | `log.lines` | `{lines:[LogLine]}` | Batched ≤ 10 Hz |
@@ -93,6 +95,8 @@ Presence      { state:"unset"|"env"|"runtime" }
 | `node.job` | `{job_id, status, message, restarted}` | Job change |
 | `node.item` | `{job_id, index, url, repository?, status, dependency_method?, message}` | Item change |
 | `node.log` | `{job_id, index, line}` | Every install log line |
+
+A changed `hello.log_epoch` invalidates the previous manager's log cursor. Read the retained log again before resuming incremental delivery (D-40).
 
 ## 5. Legacy contracts (frozen)
 

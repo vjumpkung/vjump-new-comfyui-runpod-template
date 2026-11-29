@@ -8,6 +8,7 @@ use std::{
 
 use application::health::{BuildInfo, GetHealth};
 use axum::{body::Body, http::Request};
+use contracts::legacy::CheckCudaResponse;
 use server::http::{AppState, public_router};
 use tower::ServiceExt;
 
@@ -28,13 +29,20 @@ impl Write for Capture {
 #[tokio::test]
 async fn requests_are_logged_with_id_method_path_status_and_latency() {
     let dir = tempfile::tempdir().unwrap();
-    let state = Arc::new(AppState {
-        health: GetHealth::new(BuildInfo {
+    let state = Arc::new(AppState::new(
+        GetHealth::new(BuildInfo {
             version: "9.9.9".to_owned(),
             commit: "test".to_owned(),
         }),
-        runpod_pod_id: String::new(),
-    });
+        || CheckCudaResponse {
+            cuda: false,
+            gpu_name: String::new(),
+            pytorch_version: String::new(),
+            runpod_id: String::new(),
+            status: "NOT_RUNNING".to_owned(),
+            ui: "COMFY".to_owned(),
+        },
+    ));
     let router = public_router(state, dir.path().to_owned());
     let capture = Capture::default();
     let writer = capture.clone();

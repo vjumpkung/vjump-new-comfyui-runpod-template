@@ -6,10 +6,18 @@
 
 #![warn(missing_docs)]
 
+mod acquisition;
+mod catalog;
+mod events;
+mod runtime;
+mod system;
+
 /// REST v1 DTOs (`/api/v1`), shared with the browser UI through generated TypeScript.
 pub mod v1 {
     use serde::{Deserialize, Serialize};
     use ts_rs::TS;
+
+    pub use crate::{acquisition::*, catalog::*, events::*, runtime::*, system::*};
 
     /// Liveness status reported by `GET /api/v1/health`.
     ///
@@ -75,5 +83,14 @@ pub mod legacy {
         pub status: String,
         /// Always `"COMFY"`.
         pub ui: String,
+    }
+
+    /// Frozen success response of LEG-4 `POST /api/import_models`.
+    #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+    pub struct ImportModelsResponse {
+        /// Always `"received"` when the list was accepted.
+        pub status: String,
+        /// Legacy acknowledgment message.
+        pub message: String,
     }
 }

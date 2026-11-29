@@ -5,6 +5,5 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# PH1 needs no dependency: the health use case uses only std. Add `domain`, `thiserror`
-# and the other allow-listed crates (01-architecture.md section 3) when a use case needs them.
 [dependencies]
+domain.workspace = true

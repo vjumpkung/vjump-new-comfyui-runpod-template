@@ -141,7 +141,7 @@ PH1 note (D-36): until PH2 delivers the steps below, `start.sh` only runs `exec 
 
 | ID | Pri | Ph | Step (in order) |
 |---|---|---|---|
-| FR-START-1 | P0 | PH2 | Export the fixed legacy vars (§5). Run `setup_logging` unchanged: `exec > >(tee -a "$PROGRAM_LOG") 2>&1`. |
+| FR-START-1 | P0 | PH2 | Export the fixed legacy vars (§5). Redirect boot output through `tee -a "$PROGRAM_LOG"`. The logger ignores TERM and INT until the boot process releases its output pipe (D-41). |
 | FR-START-2 | P0 | PH2 | `make_directory`: `mkdir -p "$RESOURCE_PATH"/{LLM,RMBG,animatediff_models,animatediff_motion_lora,audio_encoders,background_removal,blip,checkpoints,clip,clip_vision,configs,controlnet,detection,diffusers,diffusion_models,embeddings,facedetection,facerestore_models,facexlib,frame_interpolation,geometry_estimation,gligen,grounding-dino,hf_cache_dir,hypernetworks,inpaint,insightface,ipadapter,latent_upscale_models,loras,mmdets,model_patches,nsfw_detector,omnivoice,onnx,optical_flow,photomaker,pulid,reactor,rembg,reswapper,sam2,sams,style_models,text_encoders,ultralytics,unet,upscale_models,vae,vae_approx,yolo}`, plus `ckpts` (the YAML maps `checkpoints` there), `$OUTPUT_PATH` and `$STATE_DIR`. |
 | FR-START-3 | P0 | PH2 | `export_env_vars` (`RUNPOD_*` → `/etc/rp_environment`, sourced from `~/.bashrc`), then `print_nvidia_gpu` (`gpu_info.sh` + the torch CUDA check). Both unchanged. |
 | FR-START-4 | P0 | PH2 | `configure_dns` when `DNS_OVERRIDE=1`. Start nginx. (The legacy `update_backend` step is **removed**: the manager is in the image and no longer self-updates. Content stays OTA.) |
@@ -149,7 +149,7 @@ PH1 note (D-36): until PH2 delivers the steps below, `start.sh` only runs `exec 
 | FR-START-6 | P0 | PH2 | Start JupyterLab with the legacy flags, plus `--port "$JUPYTER_LAB_PORT"` and `--ServerApp.token="${JUPYTER_TOKEN:-}"`, writing `/notebooks/jupyter.log`. |
 | FR-START-7 | P0 | PH3 | If `PRE_DOWNLOAD_MODEL_URL` is set: `vjump-manager downloads import "$PRE_DOWNLOAD_MODEL_URL"`. Failure is logged and is not fatal. |
 | FR-START-8 | P0 | PH2 | If `CUSTOM_SCRIPT_URL` is not empty: `export RESOURCE_MANAGER_API_URL=http://127.0.0.1:${MANAGER_INTERNAL_PORT}`, then `curl -sSf "$CUSTOM_SCRIPT_URL" \| bash -s -- -y` (legacy form). Failure is logged, and boot continues. |
-| FR-START-9 | P0 | PH2 | Start ComfyUI with `bash /notebooks/start_process.sh`, now a wrapper for `vjump-manager comfy start` (and `stop_process.sh` for `… comfy stop`). Then `wait` (the legacy `sleep infinity` becomes waiting on the manager loop). A `trap` on TERM/INT runs `vjump-manager comfy stop`, stops the loop and exits 0. |
+| FR-START-9 | P0 | PH2 | Start ComfyUI with `bash /notebooks/start_process.sh`, now a wrapper for `vjump-manager comfy start` (and `stop_process.sh` for `… comfy stop`). Then `wait` on the manager loop. A `trap` on TERM/INT requests `vjump-manager comfy stop`, waits up to 12 s for PID-file removal, stops the manager loop and exits 0 (D-41). |
 | FR-START-10 | P0 | PH2 | `start.sh` passes `shellcheck` (CI, FR-CI-2), and every step echoes a `[start] <step>` line into `PROGRAM_LOG`. |
 
 ## 7. `custom_script.sh` compatibility contract (LEG-5)

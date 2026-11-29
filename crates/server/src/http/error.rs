@@ -9,11 +9,20 @@ use contracts::v1::{ErrorBody, ErrorEnvelope};
 
 /// Builds a response with the v1 error envelope.
 pub fn error_response(status: StatusCode, code: &str, message: &str) -> Response {
+    with_details(status, code, message, None)
+}
+
+pub(super) fn with_details(
+    status: StatusCode,
+    code: &str,
+    message: &str,
+    details: Option<serde_json::Value>,
+) -> Response {
     let envelope = ErrorEnvelope {
         error: ErrorBody {
             code: code.to_owned(),
             message: message.to_owned(),
-            details: None,
+            details,
         },
     };
     (status, Json(envelope)).into_response()

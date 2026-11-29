@@ -16,6 +16,7 @@ function nextFrame(): Promise<void> {
 
 beforeEach(() => {
   root.classList.remove('dark', 'theme-switching')
+  window.localStorage.clear()
   useThemeStore.setState({ override: null })
 })
 
@@ -44,12 +45,14 @@ describe('theme store', () => {
     expect(useThemeStore.getState().override).toBe('dark')
   })
 
-  it('starts without an override and does not persist one', () => {
+  it('persists an explicit choice and clears it in system mode', () => {
     installMatchMedia({ [DARK_QUERY]: false })
     expect(useThemeStore.getState().override).toBeNull()
     useThemeStore.getState().toggle()
     expect(useThemeStore.getState().override).toBe('dark')
-    expect(window.localStorage.length).toBe(0)
+    expect(window.localStorage.getItem('resource-manager.theme')).toBe('dark')
+    useThemeStore.getState().setTheme(null)
+    expect(window.localStorage.getItem('resource-manager.theme')).toBeNull()
   })
 })
 
@@ -92,6 +95,29 @@ describe('applyTheme', () => {
 })
 
 describe('initTheme', () => {
+  it('restores the saved override', () => {
+    installMatchMedia({ [DARK_QUERY]: true })
+    window.localStorage.setItem('resource-manager.theme', 'light')
+    initTheme()
+    expect(useThemeStore.getState().override).toBe('light')
+    expect(root.classList.contains('dark')).toBe(false)
+  })
+
+  it('keeps the tab usable when localStorage is denied', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {
+        throw new Error('blocked')
+      },
+    })
+    initTheme()
+    expect(useThemeStore.getState().override).toBeNull()
+    useThemeStore.getState().setTheme('dark')
+    expect(useThemeStore.getState().override).toBe('dark')
+  })
+
   it('applies the system theme before the first render', async () => {
     installMatchMedia({ [DARK_QUERY]: true })
     initTheme()

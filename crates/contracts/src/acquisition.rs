@@ -157,6 +157,39 @@ pub struct SettingsResponse {
     pub credentials: CredentialsPresence,
     /// Whether the manager uses a shared session token.
     pub auth_enabled: bool,
+    /// Global aria2 transfer cap in bytes per second. Zero is unlimited.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub bandwidth_limit_bps: Option<u64>,
+}
+
+/// Changes the aria2 transfer cap for the current manager session.
+#[derive(Deserialize, TS)]
+#[ts(export)]
+pub struct BandwidthRequest {
+    /// Bytes per second. Zero is unlimited.
+    #[ts(type = "number")]
+    pub bandwidth_limit_bps: u64,
+}
+
+/// Result of testing a configured provider credential.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum CredentialTestResult {
+    /// The provider accepted the credential.
+    Ok,
+    /// The credential was absent or refused.
+    Rejected,
+    /// The provider could not be reached or returned an unexpected response.
+    Network,
+}
+
+/// Safe response from a credential probe.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct CredentialTestResponse {
+    /// Provider outcome without response body or credential values.
+    pub result: CredentialTestResult,
 }
 
 /// Presence of each provider's credential.

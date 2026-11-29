@@ -1,5 +1,6 @@
 import type { CredentialKind } from './contracts/CredentialKind'
 import type { CredentialRequest } from './contracts/CredentialRequest'
+import type { CredentialTestResponse } from './contracts/CredentialTestResponse'
 import type { SettingsResponse } from './contracts/SettingsResponse'
 import { request } from './http'
 
@@ -14,3 +15,6 @@ export const saveCredential = (kind: CredentialKind, body: CredentialRequest) =>
   })
 export const clearCredential = (kind: CredentialKind) =>
   request<void>(`${settings}/credentials/${kind}`, { method: 'DELETE' })
+export function testCredential(kind: CredentialKind) {
+  return request<CredentialTestResponse>(`${settings}/credentials/${kind}/test`, { method: 'POST' })
+}

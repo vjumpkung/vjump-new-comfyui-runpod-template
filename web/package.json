@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -20,7 +21,8 @@
     "@fontsource/kanit": "5.3.0",
     "@fontsource/plus-jakarta-sans": "5.3.0",
     "@tanstack/react-query": "5.108.4",
-    "@tanstack/react-virtual": "3.14.28",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "lucide-react": "1.83.0",
@@ -32,6 +34,7 @@
   "devDependencies": {
     "@boundaries/eslint-plugin": "7.4.5",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",

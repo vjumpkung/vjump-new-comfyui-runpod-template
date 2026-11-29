@@ -27,7 +27,7 @@ Every wire type is defined once in `crates/contracts`, and every shape has a JSO
 | GET `/logs/download` | — | `text/plain` stream, `Content-Disposition: attachment; filename="comfy.log"` | PH2 |
 | GET `/catalog` | — | `{source:"remote"\|"cache"\|"bundled", fetched_at_ms, error?, warnings, categories:[{name, packs:[{id,name,url}]}]}` | PH3 |
 | POST `/catalog/refresh` | — | same as GET `/catalog` | PH3 |
-| GET `/catalog/packs/{id}` | — | `{pack:{id,name,url}, items:[ResourceItem], invalid:[{index,reason}]}` | PH3 |
+| GET `/catalog/packs/{id}` | — | `{pack:{id,name,url}, items:[ResourceItem & {size_bytes?,present?}], invalid:[{index,reason}]}` | PH3 (metadata PH5) |
 | GET `/categories` | — | `[{name, dir, common:bool}]` | PH3 |
 | POST `/downloads` | `{url, name?, category, on_conflict?:"overwrite"\|"keep_both"\|"skip"}` | `202 {result:"created"\|"retrying", job}` · `200 {result:"duplicate"\|"already_downloaded", job?}` · `409 name_conflict` · `422 token_required` | PH3 |
 | POST `/downloads/packs` | `{pack_ids:[...], exclude_urls?:[...]}` | `202 {created, skipped, results:[{url, result, job_id?}]}` | PH3 |
@@ -43,11 +43,19 @@ Every wire type is defined once in `crates/contracts`, and every shape has a JSO
 | GET `/outputs?path=&page=` · GET `/outputs/file?path=` · GET `/outputs/thumb?path=` · DELETE `/outputs?path=` | — | listing / file (Range) / image / `204` | PH5 (P1) |
 | GET `/library?category=` · DELETE `/library?category=&name=` · POST `/library/rename` | — | `[ModelFile]` / `204` / `200` | PH5 (P1) |
 | GET `/settings` | — | `{credentials:{civitai:Presence, huggingface:Presence}, auth_enabled, bandwidth_limit_bps?}` | PH3 |
+| PUT `/settings/bandwidth` | `{bandwidth_limit_bps}` (bytes/s, zero is unlimited) | `204` · `503 unavailable` | PH5 (P1) |
 | PUT `/settings/credentials/{civitai\|huggingface}` | `{value}` (1–512 chars) | `204` | PH3 |
 | DELETE `/settings/credentials/{kind}` | — | `204` | PH3 |
 | POST `/settings/credentials/{kind}/test` | — | `{result:"ok"\|"rejected"\|"network"}` | PH5 (P1) |
 | POST `/auth/login` | form or JSON `{token}` | `204` + `Set-Cookie` · `401` · `429` | PH5 |
 | POST `/auth/logout` · GET `/auth/session` | — | `204` · `{authenticated, auth_enabled}` | PH5 |
+| GET `/diagnostics` | — | ZIP attachment with `manager.log`, `comfy.log` and `snapshot.json` | PH5 (P1) |
+
+`InstalledNode` has `{name, enabled, remote, branch, commit, dirty}`. The three
+Git text fields can be null. An outputs listing returns
+`{items:[{path,name,size,mtime_ms,kind}],page,total_pages}`, with one-based pages
+and epoch milliseconds. A model-library listing returns `[{name,size,mtime_ms}]`.
+Rename accepts `{category,name,new_name}`.
 
 `/internal/v1/*` (loopback port only): POST `runtime/{start,stop,restart}`, GET `runtime/status`, POST `downloads/import` (`{url}`), used by the CLI (FR-BE-CFG-1).
 

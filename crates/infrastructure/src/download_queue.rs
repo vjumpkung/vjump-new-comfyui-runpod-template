@@ -1,6 +1,7 @@
 //! PH3 download queue, history and lifecycle hooks.
 
 mod files;
+pub(crate) use files::STAGING;
 mod storage;
 #[cfg(test)]
 mod tests;

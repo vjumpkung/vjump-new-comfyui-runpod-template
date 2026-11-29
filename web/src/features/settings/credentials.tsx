@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import type { CredentialKind } from '@/shared/api/contracts/CredentialKind'
 import type { CredentialsPresence } from '@/shared/api/contracts/CredentialsPresence'
 import type { PresenceState } from '@/shared/api/contracts/PresenceState'
-import { clearCredential, saveCredential } from '@/shared/api/credentials'
+import { clearCredential, saveCredential, testCredential } from '@/shared/api/credentials'
 import { t } from '@/shared/i18n/t'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -23,6 +23,19 @@ function CredentialRow({
   const id = useId()
   const [pending, setPending] = useState(false)
   const provider = t(`models.provider.${kind}`)
+
+  async function test() {
+    setPending(true)
+    try {
+      const { result } = await testCredential(kind)
+      const report = result === 'ok' ? toast.success : toast.error
+      report(t(`settings.credentials.test.${result}`))
+    } catch {
+      toast.error(t('error.generic'))
+    } finally {
+      setPending(false)
+    }
+  }
 
   async function change(form: HTMLFormElement, value?: string) {
     setPending(true)
@@ -83,6 +96,14 @@ function CredentialRow({
         </FieldGroup>
         <Button type="submit" disabled={pending}>
           {t('settings.credentials.save')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending || state === 'unset'}
+          onClick={() => void test()}
+        >
+          {t('settings.credentials.test')}
         </Button>
         <Button
           variant="outline"

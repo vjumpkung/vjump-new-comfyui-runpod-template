@@ -1,6 +1,17 @@
-const decimal = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
-const dateTime = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
+const formats = Object.fromEntries(
+  ['en', 'th'].map((locale) => [
+    locale,
+    {
+      decimal: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }),
+      dateTime: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+    },
+  ]),
+)
 const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']
+
+function currentFormat() {
+  return formats[document.documentElement.lang] ?? formats.en
+}
 
 export function formatBytes(bytes: number): string {
   let amount = Math.max(0, bytes)
@@ -9,13 +20,13 @@ export function formatBytes(bytes: number): string {
     amount /= 1024
     unit += 1
   }
-  return `${decimal.format(amount)} ${units[unit]}`
+  return `${formatNumber(amount)} ${units[unit]}`
 }
 
 export function formatNumber(value: number): string {
-  return decimal.format(value)
+  return currentFormat().decimal.format(value)
 }
 
 export function formatDateTime(epochMs: number): string {
-  return dateTime.format(epochMs)
+  return currentFormat().dateTime.format(epochMs)
 }

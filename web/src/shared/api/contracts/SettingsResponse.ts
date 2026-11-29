@@ -12,4 +12,8 @@ credentials: CredentialsPresence,
 /**
  * Whether the manager uses a shared session token.
  */
-auth_enabled: boolean, };
+auth_enabled: boolean, 
+/**
+ * Global aria2 transfer cap in bytes per second. Zero is unlimited.
+ */
+bandwidth_limit_bps?: number, };

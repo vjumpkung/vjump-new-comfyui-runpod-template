@@ -35,6 +35,7 @@ struct State {
     stopped: bool,
     generation: u64,
     daemon: Option<Daemon>,
+    bandwidth_limit_bps: u64,
 }
 
 struct Daemon {
@@ -111,7 +112,9 @@ impl Aria2 {
         // --stop-with-process. Wait for the old loopback listener to go away.
         let deadline = Instant::now() + READY_TIMEOUT;
         loop {
-            let mut daemon = self.spawn().map_err(|_| RpcError::Unavailable)?;
+            let mut daemon = self
+                .spawn(state.bandwidth_limit_bps)
+                .map_err(|_| RpcError::Unavailable)?;
             while Instant::now() < deadline {
                 if daemon
                     .child
@@ -135,7 +138,7 @@ impl Aria2 {
         }
     }
 
-    fn spawn(&self) -> io::Result<Daemon> {
+    fn spawn(&self, bandwidth_limit_bps: u64) -> io::Result<Daemon> {
         let secret = random_hex::<32>()?;
         // tempfile creates this file with mode 0600 on Unix, atomically.
         let mut config = tempfile::Builder::new()
@@ -161,6 +164,9 @@ impl Aria2 {
             .arg("--max-tries=5")
             .arg("--retry-wait=3")
             .arg(format!("--max-concurrent-downloads={}", self.concurrency))
+            .arg(format!(
+                "--max-overall-download-limit={bandwidth_limit_bps}"
+            ))
             .arg("--auto-save-interval=1")
             .arg("--allow-overwrite=true")
             .arg("--always-resume=false")
@@ -209,6 +215,24 @@ impl Aria2 {
                 let _ = daemon.child.kill().await;
             }
         }
+    }
+
+    pub async fn bandwidth_limit(&self) -> u64 {
+        self.state.lock().await.bandwidth_limit_bps
+    }
+
+    pub async fn set_bandwidth_limit(&self, bytes_per_second: u64) -> Result<(), RpcError> {
+        let mut state = self.state.lock().await;
+        self.ensure_running(&mut state).await?;
+        let daemon = state.daemon.as_ref().ok_or(RpcError::Unavailable)?;
+        self.rpc(
+            daemon,
+            "aria2.changeGlobalOption",
+            vec![json!({"max-overall-download-limit": bytes_per_second.to_string()})],
+        )
+        .await?;
+        state.bandwidth_limit_bps = bytes_per_second;
+        Ok(())
     }
 
     #[cfg(all(test, unix))]

@@ -1,6 +1,10 @@
 //! The fixed `git`, `python` and `uv` command forms of the custom-node installer
 //! (FR-BE-NODE-3/4, NFR-SEC-8).
 
+mod installed;
+
+pub use installed::{InstalledNode, InstalledNodes, NodeAction, NodeActionError};
+
 use std::{
     collections::HashSet,
     ffi::OsString,

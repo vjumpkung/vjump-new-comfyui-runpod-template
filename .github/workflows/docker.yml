@@ -17,6 +17,60 @@ env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/vjumpkung-comfyui-runpod-template
 
 jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install Playwright and browsers
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium firefox
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the fixture image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: smoke
+          load: true
+          tags: vjump-smoke:e2e
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+      - name: Start isolated managers for Chromium and Firefox
+        run: |
+          for pair in chromium:18100 firefox:18101; do
+            browser="${pair%:*}"
+            port="${pair#*:}"
+            docker run --init -d --name "vjump-e2e-$browser" \
+              -p "127.0.0.1:$port:8000" vjump-smoke:e2e python3 /opt/smoke/e2e_fixture.py
+            curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
+              --max-time 3 "http://127.0.0.1:$port/api/v1/health"
+            docker exec "vjump-e2e-$browser" curl --fail --silent --show-error \
+              http://127.0.0.1:8010/api/checkcuda
+          done
+      - name: Test Chromium and Firefox
+        working-directory: web
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-failure-screenshots
+          path: web/test-results/
+      - name: Print fixture logs
+        if: failure()
+        run: |
+          for browser in chromium firefox; do
+            docker logs "vjump-e2e-$browser" || true
+          done
+
   docker:
     runs-on: ubuntu-24.04
     timeout-minutes: 120

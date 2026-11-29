@@ -109,8 +109,13 @@ async fn serve(config: Config, redactor: Arc<Redactor>) -> Result<(), String> {
         let _ = stop_sender.send(true);
     });
 
-    let public_server = axum::serve(public_listener, routes.public)
-        .with_graceful_shutdown(stopped(stop_receiver.clone()));
+    let public_server = axum::serve(
+        public_listener,
+        routes
+            .public
+            .into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(stopped(stop_receiver.clone()));
     let loopback_server = axum::serve(loopback_listener, routes.loopback)
         .with_graceful_shutdown(stopped(stop_receiver));
     let (public_result, loopback_result) = tokio::join!(public_server, loopback_server);

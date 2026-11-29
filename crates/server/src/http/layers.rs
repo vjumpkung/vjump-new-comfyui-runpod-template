@@ -96,12 +96,7 @@ async fn limit_api_body(request: Request, next: Next) -> Response {
     if !is_api_path(path) {
         return next.run(request).await;
     }
-    let is_legacy = matches!(
-        path,
-        legacy::CHECK_CUDA_PATH | super::downloads::LEG_IMPORT_PATH | super::nodes::LEG_NODE_PATH
-    ) || path
-        .strip_prefix(super::nodes::LEG_NODE_PATH)
-        .is_some_and(|rest| rest.starts_with('/'));
+    let is_legacy = legacy::is_path(path);
     let respond = |status, code, message| {
         if is_legacy {
             legacy::error(status, message)

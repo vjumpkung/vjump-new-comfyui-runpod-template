@@ -8,6 +8,7 @@ import type { CatalogSnapshot } from '@/shared/api/contracts/CatalogSnapshot'
 import type { PackPreview } from '@/shared/api/contracts/PackPreview'
 import { queuePacks } from '@/shared/api/models'
 import { t } from '@/shared/i18n/t'
+import { formatBytes } from '@/shared/lib/format'
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
 import { Button, buttonVariants } from '@/shared/ui/button'
@@ -26,7 +27,7 @@ function CatalogAge({ timestamp }: { timestamp: number }) {
     return () => clearInterval(timer)
   }, [])
   const age = Math.max(0, (now - timestamp) / 60_000)
-  const relative = new Intl.RelativeTimeFormat('en')
+  const relative = new Intl.RelativeTimeFormat(document.documentElement.lang || 'en')
   const label =
     age < 1
       ? t('models.catalog.justNow')
@@ -58,13 +59,13 @@ function Preview({
         <AlertDescription className="flex flex-wrap items-center gap-3">
           {t('error.load', { section: name })}
           <Button variant="outline" onClick={() => void preview.refetch()}>
-            {t('app.retry')}
+            {t('common.retry')}
           </Button>
         </AlertDescription>
       </Alert>
     ) : (
       <div role="status">
-        <span className="sr-only">{t('app.loading')}</span>
+        <span className="sr-only">{t('common.loading')}</span>
         <Skeleton className="h-5 w-2/3" aria-hidden="true" />
       </div>
     )
@@ -77,18 +78,20 @@ function Preview({
         <Empty>{t('models.pack.empty')}</Empty>
       ) : (
         <ul className="grid gap-1">
-          {items.map(({ name, url, type }, index) => (
+          {items.map(({ name, url, type, size_bytes, present }, index) => (
             <li key={`${url}-${index}`}>
-              <label className="flex min-h-10 cursor-pointer items-center gap-3 text-control">
+              <label className="flex min-h-10 cursor-pointer flex-wrap items-center gap-3 text-control">
                 <Checkbox
                   checked={!excluded.has(url)}
                   disabled={pending}
                   onCheckedChange={(checked) => toggleItem(url, checked)}
                 />
-                <span className="wrap-anywhere">{name}</span>
-                <Badge variant="outline" className="ml-auto">
-                  {type}
-                </Badge>
+                <span className="min-w-0 flex-1 wrap-anywhere">{name}</span>
+                <span className="text-label text-muted-foreground">
+                  {size_bytes == null ? t('models.pack.sizeUnknown') : formatBytes(size_bytes)}
+                </span>
+                {present && <Badge variant="secondary">{t('models.pack.present')}</Badge>}
+                <Badge variant="outline">{type}</Badge>
               </label>
             </li>
           ))}
@@ -232,6 +235,11 @@ export function Packs({
               <a
                 key={name}
                 href={`#${groupId}-${index}`}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                  event.preventDefault()
+                  document.getElementById(`${groupId}-${index}`)?.focus()
+                }}
                 className={buttonVariants({
                   variant: 'outline',
                   size: 'sm',

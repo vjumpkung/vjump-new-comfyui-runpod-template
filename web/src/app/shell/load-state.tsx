@@ -22,7 +22,7 @@ export function LoadState<T>({
         <AlertDescription className="flex flex-wrap items-center gap-3">
           <span>{t('error.load', { section })}</span>
           <Button variant="outline" onClick={() => void query.refetch()}>
-            {t('app.retry')}
+            {t('common.retry')}
           </Button>
         </AlertDescription>
       </Alert>
@@ -31,7 +31,7 @@ export function LoadState<T>({
   if (query.data === undefined) {
     return (
       <div role="status" className="grid gap-3">
-        <span className="sr-only">{t('app.loading')}</span>
+        <span className="sr-only">{t('common.loading')}</span>
         <Skeleton className="h-5 w-2/3" aria-hidden="true" />
         <Skeleton className="h-5 w-1/2" aria-hidden="true" />
       </div>

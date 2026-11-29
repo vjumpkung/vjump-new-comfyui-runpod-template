@@ -51,7 +51,7 @@ pub(crate) fn present_update(snapshot: SystemSnapshot) -> SystemUpdated {
     }
 }
 
-fn present(snapshot: SystemSnapshot) -> SystemInfo {
+pub(crate) fn present(snapshot: SystemSnapshot) -> SystemInfo {
     SystemInfo {
         platform: match snapshot.platform {
             Platform::RunPod => SystemPlatform::Runpod,

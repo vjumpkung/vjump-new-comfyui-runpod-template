@@ -1,6 +1,24 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+/// Git and enablement metadata for an installed custom node.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, TS)]
+#[ts(export)]
+pub struct InstalledNode {
+    /// Folder name.
+    pub name: String,
+    /// Whether ComfyUI loads the folder.
+    pub enabled: bool,
+    /// Redacted origin URL, when known.
+    pub remote: Option<String>,
+    /// Checked-out branch, if attached.
+    pub branch: Option<String>,
+    /// Checked-out Git commit.
+    pub commit: Option<String>,
+    /// Whether the checkout has local changes.
+    pub dirty: bool,
+}
+
 /// Lifecycle of a custom-node install job.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, TS)]
 #[serde(rename_all = "snake_case")]

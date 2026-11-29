@@ -69,6 +69,7 @@ function setup(routes: Record<string, Route> = {}) {
         { name: 'unet', dir: 'unet', common: true },
       ]),
     'GET /api/v1/downloads': () => Response.json([]),
+    'GET /api/v1/library?category=extra': () => Response.json([]),
     ...routes,
   }
   const fetcher = vi.fn((path: string, init?: RequestInit) => {
@@ -89,7 +90,9 @@ function setup(routes: Record<string, Route> = {}) {
 }
 
 function navigate(name: string) {
-  fireEvent.click(screen.getAllByRole('button', { name })[0])
+  const link = screen.getAllByRole<HTMLAnchorElement>('link', { name })[0]
+  window.history.pushState(null, '', link.hash)
+  fireEvent(window, new Event('hashchange'))
 }
 
 async function enterDownload() {
@@ -98,18 +101,20 @@ async function enterDownload() {
   expect(screen.getByText('Plain HTTP is unencrypted.')).toBeTruthy()
   const category = screen.getByRole('combobox', { name: 'Category' })
   fireEvent.keyDown(category, { key: 'ArrowDown' })
-  expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
+  const popup = within(await screen.findByRole('listbox'))
+  expect(popup.getAllByRole('option').map((option) => option.textContent)).toEqual([
     'unet',
     'extra',
   ])
   fireEvent.change(category, { target: { value: 'une' } })
-  const options = await screen.findAllByRole('option')
+  const options = await popup.findAllByRole('option')
   expect(options.map((option) => option.textContent)).toEqual(['unet'])
   fireEvent.click(options[0])
   fireEvent.click(screen.getByRole('button', { name: 'Queue download' }))
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/')
   useTokenPrompts.setState({ prompts: [] })
   useConnection.setState({ status: 'connecting', authEnabled: undefined })
   installMatchMedia({})
@@ -319,6 +324,7 @@ describe('PH3 browser flows', () => {
         state = 'unset'
         return ok()
       },
+      'POST /api/v1/settings/credentials/civitai/test': () => Response.json({ result: 'ok' }),
     })
     navigate('Settings')
     expect(await screen.findByText('From env')).toBeTruthy()
@@ -329,7 +335,40 @@ describe('PH3 browser flows', () => {
     fireEvent.click(row.getByRole('button', { name: 'Save' }))
     expect(await row.findByText('Set this session')).toBeTruthy()
     expect(password.value).toBe('')
+    fireEvent.click(row.getByRole('button', { name: 'Test token' }))
+    expect(await screen.findByText('The provider accepted the token.')).toBeTruthy()
     fireEvent.click(row.getByRole('button', { name: 'Clear' }))
     expect(await row.findByText('Not set')).toBeTruthy()
+  })
+
+  it('renames a model inside its selected category', async () => {
+    let file = { name: 'local/model.safetensors', size: 1024, mtime_ms: 1 }
+    const rename = vi.fn((init?: RequestInit) => {
+      expect(init?.body).toBe(
+        JSON.stringify({
+          category: 'unet',
+          name: file.name,
+          new_name: 'renamed.safetensors',
+        }),
+      )
+      file = { ...file, name: 'local/renamed.safetensors' }
+      return Response.json(file)
+    })
+    setup({
+      'GET /api/v1/library?category=unet': () => Response.json([file]),
+      'POST /api/v1/library/rename': rename,
+    })
+    navigate('Models')
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Library category' }), {
+      target: { value: 'unet' },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: `Rename ${file.name}` }))
+    const dialog = await screen.findByRole('dialog', { name: 'Rename model' })
+    const newName = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'New name' })
+    expect(newName.value).toBe('model.safetensors')
+    fireEvent.change(newName, { target: { value: 'renamed.safetensors' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Rename' }))
+    expect(await screen.findByText('local/renamed.safetensors')).toBeTruthy()
+    expect(rename).toHaveBeenCalledOnce()
   })
 })

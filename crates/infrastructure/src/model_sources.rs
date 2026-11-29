@@ -23,7 +23,7 @@ use serde::de::DeserializeOwned;
 use thiserror::Error;
 
 use crate::{
-    credentials::{Credential, Credentials},
+    credentials::{Credential, CredentialKind, Credentials},
     shared::redact::Redactor,
 };
 
@@ -33,6 +33,17 @@ use source_url::{Source, checked_url, drive_host};
 
 const MAX_REDIRECTS: usize = 5;
 const MAX_METADATA_BYTES: usize = 2 * 1024 * 1024;
+
+/// Outcome of asking a provider to identify the configured credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CredentialProbe {
+    /// Accepted by the provider.
+    Ok,
+    /// Missing or refused by the provider.
+    Rejected,
+    /// The provider could not answer the request successfully.
+    Network,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum ResolveError {
@@ -108,6 +119,34 @@ impl Resolver for ModelSources {
 }
 
 impl ModelSources {
+    /// Tests the saved credential against the provider's identity endpoint.
+    pub async fn test_credential(&self, kind: CredentialKind) -> CredentialProbe {
+        let Some(token) = self.credentials.token(kind) else {
+            return CredentialProbe::Rejected;
+        };
+        let (host, path) = match kind {
+            CredentialKind::Civitai => ("civitai.com", "/api/v1/me"),
+            CredentialKind::HuggingFace => ("huggingface.co", "/api/whoami-v2"),
+        };
+        let url = provider_url(host, path);
+        match authorize(self.request(Method::GET, &url), Some(&token))
+            .timeout(Duration::from_secs(5))
+            .send()
+            .await
+        {
+            Ok(response) if response.status().is_success() => CredentialProbe::Ok,
+            Ok(response)
+                if matches!(
+                    response.status(),
+                    StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+                ) =>
+            {
+                CredentialProbe::Rejected
+            }
+            _ => CredentialProbe::Network,
+        }
+    }
+
     pub fn new(
         credentials: Arc<Credentials>,
         redactor: Arc<Redactor>,

@@ -46,7 +46,7 @@ pub struct PackPreview {
     /// Pack metadata.
     pub pack: CatalogPack,
     /// Valid resources.
-    pub items: Vec<ResourceItem>,
+    pub items: Vec<PackPreviewItem>,
     /// Invalid entries and their original indices.
     pub invalid: Vec<InvalidItem>,
 }
@@ -61,6 +61,22 @@ pub struct ResourceItem {
     /// Target category without aliasing.
     #[serde(rename = "type")]
     pub category: String,
+}
+
+/// A resource-list item with metadata discovered for the pack preview.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, TS)]
+pub struct PackPreviewItem {
+    /// The original resource entry.
+    #[serde(flatten)]
+    pub resource: ResourceItem,
+    /// Provider-reported size in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub size_bytes: Option<u64>,
+    /// Whether the resolved target file exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub present: Option<bool>,
 }
 
 /// An invalid entry alongside valid resources.

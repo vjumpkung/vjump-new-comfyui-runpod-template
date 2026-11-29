@@ -7,16 +7,34 @@ use axum::{
     extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::{get, put},
+    routing::{get, post, put},
 };
 use contracts::v1::{
-    CredentialRequest, CredentialsPresence, Presence, PresenceState, SettingsResponse,
+    BandwidthRequest, CredentialRequest, CredentialTestResponse, CredentialTestResult,
+    CredentialsPresence, Presence, PresenceState, SettingsResponse,
 };
-use infrastructure::credentials::{self, CredentialKind, Credentials};
+use infrastructure::{
+    credentials::{self, CredentialKind, Credentials},
+    download_engines::ManagedDownloader,
+    model_sources::{CredentialProbe, ModelSources},
+};
 
 use super::{error, error_response};
 
-pub(crate) fn routes(credentials: Arc<Credentials>) -> Router {
+#[derive(Clone)]
+struct Settings {
+    credentials: Arc<Credentials>,
+    sources: Arc<ModelSources>,
+    downloader: Arc<ManagedDownloader>,
+    auth_enabled: bool,
+}
+
+pub(crate) fn routes(
+    credentials: Arc<Credentials>,
+    sources: Arc<ModelSources>,
+    downloader: Arc<ManagedDownloader>,
+    auth_enabled: bool,
+) -> Router {
     Router::new()
         .route(
             "/api/v1/settings",
@@ -26,21 +44,35 @@ pub(crate) fn routes(credentials: Arc<Credentials>) -> Router {
             "/api/v1/settings/credentials/{kind}",
             put(set).delete(clear).fallback(error::method_not_allowed),
         )
-        .with_state(credentials)
+        .route(
+            "/api/v1/settings/credentials/{kind}/test",
+            post(test_credential).fallback(error::method_not_allowed),
+        )
+        .route(
+            "/api/v1/settings/bandwidth",
+            put(set_bandwidth).fallback(error::method_not_allowed),
+        )
+        .with_state(Settings {
+            credentials,
+            sources,
+            downloader,
+            auth_enabled,
+        })
 }
 
-async fn snapshot(State(credentials): State<Arc<Credentials>>) -> Json<SettingsResponse> {
+async fn snapshot(State(settings): State<Settings>) -> Json<SettingsResponse> {
     Json(SettingsResponse {
         credentials: CredentialsPresence {
-            civitai: present(credentials.presence(CredentialKind::Civitai)),
-            huggingface: present(credentials.presence(CredentialKind::HuggingFace)),
+            civitai: present(settings.credentials.presence(CredentialKind::Civitai)),
+            huggingface: present(settings.credentials.presence(CredentialKind::HuggingFace)),
         },
-        auth_enabled: false,
+        auth_enabled: settings.auth_enabled,
+        bandwidth_limit_bps: Some(settings.downloader.bandwidth_limit().await),
     })
 }
 
 async fn set(
-    State(credentials): State<Arc<Credentials>>,
+    State(settings): State<Settings>,
     Path(kind): Path<String>,
     body: Result<Json<CredentialRequest>, JsonRejection>,
 ) -> Response {
@@ -48,7 +80,7 @@ async fn set(
         return error::not_found();
     };
     if let Ok(Json(body)) = body
-        && credentials.set(kind, body.value).is_ok()
+        && settings.credentials.set(kind, body.value).is_ok()
     {
         return StatusCode::NO_CONTENT.into_response();
     }
@@ -59,12 +91,56 @@ async fn set(
     )
 }
 
-async fn clear(State(credentials): State<Arc<Credentials>>, Path(kind): Path<String>) -> Response {
+async fn clear(State(settings): State<Settings>, Path(kind): Path<String>) -> Response {
     let Some(kind) = parse_kind(&kind) else {
         return error::not_found();
     };
-    credentials.clear(kind);
+    settings.credentials.clear(kind);
     StatusCode::NO_CONTENT.into_response()
+}
+
+async fn test_credential(State(settings): State<Settings>, Path(kind): Path<String>) -> Response {
+    let Some(kind) = parse_kind(&kind) else {
+        return error::not_found();
+    };
+    let result = match settings.sources.test_credential(kind).await {
+        CredentialProbe::Ok => CredentialTestResult::Ok,
+        CredentialProbe::Rejected => CredentialTestResult::Rejected,
+        CredentialProbe::Network => CredentialTestResult::Network,
+    };
+    Json(CredentialTestResponse { result }).into_response()
+}
+
+async fn set_bandwidth(
+    State(settings): State<Settings>,
+    body: Result<Json<BandwidthRequest>, JsonRejection>,
+) -> Response {
+    let Ok(Json(body)) = body else {
+        return error_response(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid",
+            "Supply a bandwidth limit in bytes per second.",
+        );
+    };
+    if body.bandwidth_limit_bps > (1 << 53) - 1 {
+        return error_response(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid",
+            "The bandwidth limit is too large.",
+        );
+    }
+    match settings
+        .downloader
+        .set_bandwidth_limit(body.bandwidth_limit_bps)
+        .await
+    {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(_) => error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "unavailable",
+            "Could not update aria2's bandwidth limit.",
+        ),
+    }
 }
 
 fn parse_kind(kind: &str) -> Option<CredentialKind> {

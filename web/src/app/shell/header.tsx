@@ -1,17 +1,23 @@
 import { RuntimeControls, type RuntimeControlsProps } from '@/features/runtime/runtime-controls'
 import { t } from '@/shared/i18n/t'
+import { pages, type Page } from '@/shared/lib/hash-page'
 
 import { ThemeToggle } from './theme-toggle'
 
-const pages = ['overview', 'comfyui', 'models', 'nodes', 'outputs', 'settings'] as const
-export type Page = (typeof pages)[number]
+export const pageLabel = {
+  overview: 'nav.overview',
+  comfyui: 'nav.comfyui',
+  models: 'nav.models',
+  nodes: 'nav.customNodes',
+  outputs: 'nav.outputs',
+  settings: 'nav.settings',
+} as const
 
 interface NavigationProps {
   page: Page
-  onNavigate: (page: Page) => void
 }
 
-function Navigation({ page, onNavigate, mobile = false }: NavigationProps & { mobile?: boolean }) {
+function Navigation({ page, mobile = false }: NavigationProps & { mobile?: boolean }) {
   return (
     <nav
       aria-label={t('app.navigation')}
@@ -26,20 +32,19 @@ function Navigation({ page, onNavigate, mobile = false }: NavigationProps & { mo
       >
         {pages.map((item) => (
           <li key={item} className={mobile ? 'grow' : undefined}>
-            <button
-              type="button"
+            <a
+              href={`#/${item}`}
               aria-current={page === item ? 'page' : undefined}
-              onClick={() => onNavigate(item)}
               className={
                 mobile
-                  ? 'block min-h-10 w-full cursor-pointer rounded-full px-3 text-control whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-ink'
-                  : 'min-h-10 cursor-pointer rounded-md px-1.5 text-control whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground lg:px-2.5'
+                  ? 'flex min-h-10 w-full items-center justify-center rounded-full px-3 text-control whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-ink'
+                  : 'inline-flex min-h-10 items-center rounded-md px-1.5 text-control whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground lg:px-2.5'
               }
             >
               <span className={!mobile && page === item ? 'marker marker-yellow' : undefined}>
-                {t(`page.${item}`)}
+                {t(pageLabel[item])}
               </span>
-            </button>
+            </a>
           </li>
         ))}
       </ul>
@@ -47,23 +52,19 @@ function Navigation({ page, onNavigate, mobile = false }: NavigationProps & { mo
   )
 }
 
-export function Header({
-  page,
-  onNavigate,
-  runtime,
-}: NavigationProps & { runtime: RuntimeControlsProps }) {
+export function Header({ page, runtime }: NavigationProps & { runtime: RuntimeControlsProps }) {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-[12px]">
       <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-2 px-6 sm:px-8 lg:gap-4">
         <span className="text-row-title text-foreground">{t('app.name')}</span>
         <div className="flex shrink-0 items-center gap-2 lg:gap-4">
-          <Navigation page={page} onNavigate={onNavigate} />
+          <Navigation page={page} />
           <div className="hidden h-6 border-l md:block" aria-hidden="true" />
           <RuntimeControls {...runtime} compact />
           <ThemeToggle />
         </div>
       </div>
-      <Navigation page={page} onNavigate={onNavigate} mobile />
+      <Navigation page={page} mobile />
     </header>
   )
 }

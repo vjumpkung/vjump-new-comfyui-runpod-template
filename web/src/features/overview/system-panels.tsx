@@ -32,7 +32,7 @@ export function SystemDetails({
   const { gpus, torch } = system
   const pending = torch.state === 'pending'
   const torchStatus = t(
-    torch.state === 'failed' ? 'system.failed' : pending ? 'system.pending' : 'app.unknown',
+    torch.state === 'failed' ? 'system.failed' : pending ? 'system.pending' : 'common.unavailable',
   )
   const cuda = torch.cuda_available
   const noCuda = cuda === false || (cuda === undefined && system.gpu_reason === 'no_gpu')
@@ -55,7 +55,7 @@ export function SystemDetails({
         {[
           [t('system.platform'), t(`system.platform.${system.platform}`)],
           ...(system.pod_id ? [[t('system.pod'), system.pod_id]] : []),
-          [t('system.cudaDriver'), system.cuda_driver ?? t('app.unknown')],
+          [t('system.cudaDriver'), system.cuda_driver ?? t('common.unavailable')],
           [t('system.cuda'), torch.cuda_version ?? torchStatus],
           [t('system.torch'), torch.torch_version ?? torchStatus],
           [
@@ -183,7 +183,7 @@ export function ServiceLinks({ links }: { links: ServiceLink[] }) {
             className="min-h-24 w-full rounded-lg border border-input bg-card p-3 font-mono text-code-block"
           />
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>{t('app.close')}</DialogClose>
+            <DialogClose render={<Button variant="outline" />}>{t('common.close')}</DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

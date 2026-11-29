@@ -150,7 +150,7 @@ const DownloadRow = memo(function DownloadRow({ job, run }: { job: DownloadJob; 
                 {t('models.resume.restart', { name: job.name })}
               </AlertDialogDescription>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t('app.cancel')}</AlertDialogCancel>
+                <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={() => {
                     setConfirmResume(false)
@@ -170,7 +170,7 @@ const DownloadRow = memo(function DownloadRow({ job, run }: { job: DownloadJob; 
 
 const columns = [
   'models.queue.name',
-  'models.category',
+  'common.category',
   'models.queue.provider',
   'models.queue.status',
   'models.queue.progress',

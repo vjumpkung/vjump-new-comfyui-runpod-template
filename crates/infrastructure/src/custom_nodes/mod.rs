@@ -41,7 +41,7 @@ use crate::{
     shared::redact::Redactor,
 };
 
-pub use tools::ProcessNodeTools;
+pub use tools::{InstalledNode, InstalledNodes, NodeAction, NodeActionError, ProcessNodeTools};
 
 /// Where the installer works and which tools it runs. Built from the existing runtime and
 /// download settings; there are no environment variables of its own.

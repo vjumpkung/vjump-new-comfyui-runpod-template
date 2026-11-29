@@ -19,8 +19,8 @@ use tokio::{
 };
 
 use crate::http::{
-    AppState, legacy, loopback_runtime_routes, loopback_with_routes, public_runtime_routes,
-    public_with_routes, runtime, system,
+    AppState, access, diagnostics, legacy, loopback_runtime_routes, loopback_with_routes,
+    public_runtime_routes, public_with_access, runtime, system,
     ws::{QUEUE_CAPACITY, WsHub},
 };
 
@@ -41,17 +41,34 @@ pub(super) async fn build(
     redactor: Arc<Redactor>,
     stop: watch::Receiver<bool>,
 ) -> Result<Routes, String> {
+    let access = access::Access::new(
+        config
+            .manager_auth_token
+            .as_ref()
+            .map(|token| token.expose()),
+    );
+    if !access.enabled() && config.runpod_pod_id.is_empty() && config.services.has_vast_identity {
+        tracing::warn!(
+            "the VastAI resource manager is exposed to the internet without authentication"
+        );
+    }
     let (events, _) = broadcast::channel(QUEUE_CAPACITY);
     let log = Arc::new(ProgramLog::new(
         config.runtime.program_log.clone(),
         Arc::clone(&redactor),
     ));
     let runtime = create_runtime(&config, &log, &events).await?;
-    let acquisition =
-        acquisition::start(&config, Arc::clone(&redactor), stop.clone(), events.clone()).await?;
+    let acquisition = acquisition::start(
+        &config,
+        Arc::clone(&redactor),
+        stop.clone(),
+        events.clone(),
+        access.enabled(),
+    )
+    .await?;
     let nodes = nodes::start(
         &config,
-        redactor,
+        Arc::clone(&redactor),
         runtime.clone(),
         stop.clone(),
         events.clone(),
@@ -74,7 +91,7 @@ pub(super) async fn build(
     let system_client = system.clone();
     let hub = WsHub::new(
         build.version.clone(),
-        false,
+        access.enabled(),
         Arc::clone(&log),
         move || runtime::present(runtime_snapshot.snapshot()),
         stop.clone(),
@@ -99,13 +116,31 @@ pub(super) async fn build(
             &runpod_id,
         )
     }));
-    let public = public_with_routes(
+    let access_routes = access::routes(
+        access.clone(),
+        runtime.clone(),
+        system.clone(),
+        tunnels.clone(),
+    );
+    let diagnostics_routes = diagnostics::routes(diagnostics::Diagnostics {
+        log_path: config.log_path,
+        log: log.clone(),
+        system: system.clone(),
+        runtime: runtime.clone(),
+        downloads: acquisition.queue,
+        nodes: nodes.jobs,
+        redactor,
+    });
+    let public = public_with_access(
         Arc::clone(&common),
         config.web_dist,
         public_runtime_routes(runtime.clone(), log, hub.clone())
             .merge(system::routes(system, tunnels))
             .merge(acquisition.public)
-            .merge(nodes.public),
+            .merge(nodes.public)
+            .merge(diagnostics_routes)
+            .merge(access_routes),
+        access,
     );
     let loopback = loopback_with_routes(
         common,

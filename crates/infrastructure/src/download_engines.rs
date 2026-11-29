@@ -58,6 +58,21 @@ pub struct ManagedDownloader {
 }
 
 impl ManagedDownloader {
+    /// Returns the current aria2 global transfer cap in bytes per second. Zero is unlimited.
+    pub async fn bandwidth_limit(&self) -> u64 {
+        self.aria2.bandwidth_limit().await
+    }
+
+    /// Applies a new cap to the managed aria2 daemon for this manager session.
+    pub async fn set_bandwidth_limit(
+        &self,
+        bytes_per_second: u64,
+    ) -> Result<(), EngineStartupError> {
+        self.aria2
+            .set_bandwidth_limit(bytes_per_second)
+            .await
+            .map_err(|_| EngineStartupError)
+    }
     /// Initializes the engines. The first aria2 transfer starts its loopback daemon.
     pub fn start(concurrency: usize, redactor: Arc<Redactor>) -> Result<Self, EngineStartupError> {
         Self::start_with(

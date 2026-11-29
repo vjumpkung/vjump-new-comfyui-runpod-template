@@ -5,7 +5,7 @@
 | Phase | Name | Status | Approved by user on |
 |---|---|---|---|
 | PH0 | GPUI-web feasibility spike | **Dropped (D-34)** | — |
-| PH1 | Foundations | **Current — not started** | — |
+| PH1 | Foundations | **Current — in progress** | — |
 | PH2 | Runtime and system slice | Blocked | — |
 | PH3 | Downloads and catalog slice | Blocked | — |
 | PH4 | Custom nodes slice | Blocked | — |
@@ -47,8 +47,12 @@ Do not paste code, diffs, full logs or file listings into the report. Link to co
 
 ### PH1 — Foundations
 
-**Scope:** the repo skeleton (`01-architecture.md` §3), `xtask` (`check`, `arch`, `build-web`, `dist`), `contracts` skeleton + snapshot tests, FR-BE-CFG-1..8, FR-FE-PLAT-1, 2, 4..6, FR-FE-PERF-1, FR-FE-BOOT-1/2, NFR-OBS-1, FR-FE-DS-1/2, FR-FE-CLI-1, FR-FE-CAP-4, FR-IMG-1..7, FR-CI-1..4, 7, 8, NFR-SEC-1, 3..7, NFR-MAINT-*, NFR-PERF-4, NFR-COMPAT-1, ADR-0002 status confirmed.
+**Scope:** the repo skeleton (`01-architecture.md` §3), `xtask` (`check`, `arch`, `build-web`, `dist`), `contracts` skeleton + snapshot tests, FR-BE-CFG-1..8, FR-FE-PLAT-1, 2, 4..6, FR-FE-PERF-1, FR-FE-BOOT-1/2, NFR-OBS-1, FR-FE-DS-1/2, FR-FE-CLI-1, FR-FE-CAP-4, FR-IMG-1..7, FR-CI-1..4, 7, 8, NFR-SEC-1, 3..7, NFR-MAINT-*, NFR-PERF-4, NFR-COMPAT-1, ADR-0002 status confirmed. Some IDs are delivered in part; see D-37.
 **Exit criteria:** `cargo xtask check` passes on Linux (CI). The `ci` and `docker` workflows are green. The smoke script passes. The server serves the React shell (an empty app with header and theme toggle) and `/api/v1/health`. An `edge` image exists on ghcr — pushing `main` to trigger it is a **user action**; the agent asks for it in the report. The shell loads with no console errors and no third-party requests in Chrome and Firefox in every cell of the browser matrix (`03-frontend.md` §1); the agent checks the Chrome cells with the chrome-devtools MCP (D-30). The brotli size report, the 50 Mbps cold-load time and idle CPU are recorded, and FR-FE-PERF-1 is confirmed or adjusted through a `D-n`.
+
+**Local measurements (2026-11-29).** All 14 `cargo xtask check` steps passed on Windows and Linux. The smoke image passed all 12 checks. The build report measured 79.0 KiB JS brotli and 204.0 KiB total (brotli text plus raw fonts and images). Chrome 158 on Windows, loading the Linux smoke container over LAN HTTP with its cache disabled and DevTools set to 50 Mbps, painted the mounted shell in 502 ms. The renderer used 0.029% of one core over a 10-second idle sample. These measurements meet the PH1 portions of FR-FE-PERF-1.
+
+Four of eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firefox 161 and Firefox 160 mounted over LAN HTTP on Windows and on Ubuntu 24.04 (headless container). Each run had zero console errors and only same-origin requests, and the theme toggle worked. The four public HTTPS cells remain outstanding.
 
 ### PH2 — Runtime and system slice (BE + FE)
 

@@ -10,7 +10,7 @@ Every wire type is defined once in `crates/contracts`, and every shape has a JSO
   ```json
   { "error": { "code": "token_required", "message": "Hugging Face token required.", "details": { "provider": "huggingface" } } }
   ```
-- Status mapping: `400 bad_request`, `401 unauthorized`, `404 not_found`, `409 conflict` (e.g. `name_conflict`, `busy`, `external_runtime`), `413`, `422 invalid` (validation: `details.fields[]`) / `token_required`, `429 rate_limited`, `500 internal` (message sanitized), `502 upstream` (a provider failed), `503 unavailable` (e.g. aria2 down).
+- Status mapping: `400 bad_request`, `401 unauthorized`, `404 not_found`, `405 method_not_allowed`, `409 conflict` (e.g. `name_conflict`, `busy`, `external_runtime`), `413 payload_too_large`, `422 invalid` (validation: `details.fields[]`) / `token_required`, `429 rate_limited`, `500 internal` (message sanitized), `502 upstream` (a provider failed), `503 unavailable` (e.g. aria2 down).
 
 ## 2. REST v1 catalog
 
@@ -49,7 +49,7 @@ Every wire type is defined once in `crates/contracts`, and every shape has a JSO
 | POST `/auth/login` | form or JSON `{token}` | `204` + `Set-Cookie` · `401` · `429` | PH5 |
 | POST `/auth/logout` · GET `/auth/session` | — | `204` · `{authenticated, auth_enabled}` | PH5 |
 
-`/internal/v1/*` (loopback port only): `runtime/{start,stop,restart,status}` and `downloads/import`, used by the CLI (FR-BE-CFG-1).
+`/internal/v1/*` (loopback port only): POST `runtime/{start,stop,restart}`, GET `runtime/status`, POST `downloads/import` (`{url}`), used by the CLI (FR-BE-CFG-1).
 
 ## 3. Key DTOs
 

@@ -131,7 +131,7 @@ The server is `vjump-manager`, one Linux binary. Wire shapes live in `04-contrac
 
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
-| FR-BE-LEG-1 | P0 | PH2 | Serve **LEG-1** (`GET /api/checkcuda`) on both listeners. Answer in ≤ 1 s from cached probe values (FR-BE-SYS-2). While the probe is pending, `cuda` = NVML found ≥ 1 GPU and `pytorch_version` = `""`. |
+| FR-BE-LEG-1 | P0 | PH2 | Serve **LEG-1** (`GET /api/checkcuda`) on both listeners. Answer in ≤ 1 s from cached probe values (FR-BE-SYS-2). While the probe is pending, `cuda` = NVML found ≥ 1 GPU and `pytorch_version` = `""`. PH1 serves fixed values until then (D-36). |
 | FR-BE-LEG-2 | P0 | PH4 | Serve **LEG-2/LEG-3** (custom-node jobs) on both listeners, backed by FR-BE-NODE. |
 | FR-BE-LEG-3 | P0 | PH3 | Serve **LEG-4** (`POST /api/import_models`) on both listeners, backed by FR-BE-DL-1(c). |
 | FR-BE-LEG-4 | P0 | PH2 | No other legacy route or `/ws/{client_id}` is served. They return 404 (D-7). |

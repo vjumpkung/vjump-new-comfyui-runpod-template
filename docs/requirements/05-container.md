@@ -7,7 +7,7 @@ The image replaces `D:\vjump\vjump-comfyui-runpod` *(reference)*. **Its runtime 
 | ID | Pri | Ph | Requirement |
 |---|---|---|---|
 | FR-IMG-1 | P0 | PH1 | **Name and platform:** `ghcr.io/<owner>/vjumpkung-comfyui-runpod-template`, `linux/amd64` only. **CUDA 13 only:** the runtime base is `nvidia/cuda:13.0.3-base-ubuntu24.04`. No cu12x variants or tags. |
-| FR-IMG-2 | P0 | PH1 | **Stages, in this order:** `uv` (`ghcr.io/astral-sh/uv:${UV_VERSION}`, `UV_VERSION=0.12.3`) → `web-builder` → `rust-builder` → `runtime` (final, default target) → `smoke` (CI only, §2.3). `web-builder` uses `node:<web/.node-version>-slim` pinned by digest, installs pnpm with `npm install -g pnpm@<packageManager version>`, then runs `pnpm install --frozen-lockfile` and `pnpm build` in `web/`. |
+| FR-IMG-2 | P0 | PH1 | **Stages, in this order:** `uv` (`ghcr.io/astral-sh/uv:${UV_VERSION}`, `UV_VERSION=0.12.3`) → `web-builder` → `rust-chef` → `rust-planner` → `rust-builder` (the three cargo-chef stages, D-38) → `runtime` (the shipped image) → `smoke` (CI only, §2.3). `smoke` is the last stage, so every build passes `--target` explicitly (D-38). `web-builder` uses `node:<web/.node-version>-slim` pinned by digest, installs pnpm with `npm install -g pnpm@<packageManager version>`, then runs `pnpm install --frozen-lockfile` and `pnpm build` in `web/`. |
 | FR-IMG-3 | P0 | PH1 | **Rust builder.** Pinned Rust image whose glibc is ≤ 2.39, for example `rust:<toolchain>-bookworm` (glibc 2.36), pinned by digest. Dependency layers are cached with `cargo-chef`. It builds `vjump-manager` (release, `--locked`) only. Build args `IMAGE_TAG` and `GIT_COMMIT` are compiled in. |
 | FR-IMG-4 | P0 | PH1 | **Runtime layer order.** Heavy, rarely-changing layers come first, so a code change only re-pushes the last layers: (1) tz + apt (+ `tini`) → (2) cloudflared → (3) uv Python + venv → (4) nginx config → (5) ComfyUI + ComfyUI-Manager clones → (6) **the Python RUN** (§2.2) → (7) ComfyUI config files → (8) `docker/` scripts → (9) the manager binary, web dist and bundled resources. |
 | FR-IMG-5 | P0 | PH1 | **SageAttention wheel.** Copied from the legacy repo into `docker/wheels/` and tracked as a plain git file (not LFS), with `docker/wheels/SHA256SUMS`. It is bind-mounted at build time (it never enters a layer) and verified with `sha256sum -c` before install. SHA-256: `4cf098c465343258d8cf3d52dda591fe02a7aa3665fadd13865cc8830e06c719` *(observed 2026-11-27)*. The legacy copy exists only on the legacy repo's `feat/cu130-break` branch, which is why it is copied (D-12). |
@@ -19,6 +19,8 @@ The image replaces `D:\vjump\vjump-comfyui-runpod` *(reference)*. **Its runtime 
 ## 2. Dockerfile content
 
 ### 2.1 Runtime stage (normative skeleton)
+
+PH1 note (D-36): the PH1 image copies only the files that exist. The `gpu_info.sh`, `start_process.sh` and `stop_process.sh` COPY lines arrive in PH2, and `docker/scripts/gdown_driver.py` and the bundled resources in PH3.
 
 ```dockerfile
 FROM nvidia/cuda:13.0.3-base-ubuntu24.04 AS runtime
@@ -64,7 +66,7 @@ Packages that only the old FastAPI backend needed (fastapi, uvicorn, httpx, webs
 
 ### 2.3 Smoke stage (CI)
 
-`FROM ubuntu:24.04 AS smoke`, with `curl`, `git`, `aria2`, `python3`, the manager binary, the web dist, `docker/test/fake_comfy.py` (answers `GET /system_stats` on 8188) and `docker/test/smoke.sh`. There is no CUDA or torch. It exists so CI and E2E can boot the manager in seconds without a GPU (FR-CI-4).
+`FROM ubuntu:24.04 AS smoke`, with `curl`, `git`, `aria2`, `python3`, the manager binary, the web dist, `docker/test/fake_comfy.py` (answers `GET /system_stats` on 8188) and `docker/test/smoke.sh`. There is no CUDA or torch. It exists so CI and E2E can boot the manager in seconds without a GPU (FR-CI-4). In PH1 the stage copies only `docker/test/smoke.sh`; `fake_comfy.py` arrives in PH2 (D-36).
 
 ## 3. Filesystem layout
 
@@ -134,6 +136,8 @@ These paths are a **compatibility surface**. `custom_script.sh` and the remote `
 | `WEB_DIST` / `IMAGE_TAG` / `GIT_COMMIT` | `/opt/vjump-manager/web` / baked / baked | Static UI root, version info |
 
 ## 6. Boot sequence: `start.sh` (FR-START)
+
+PH1 note (D-36): until PH2 delivers the steps below, `start.sh` only runs `exec vjump-manager serve`.
 
 | ID | Pri | Ph | Step (in order) |
 |---|---|---|---|

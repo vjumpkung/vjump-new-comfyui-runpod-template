@@ -33,7 +33,7 @@ Each context is a module inside each layer crate, and exposes a small facade. A 
 
 ```
 Cargo.toml                 workspace: crates/*, xtask   (resolver 3, edition 2024)
-rust-toolchain.toml        pinned stable (portable app uses 1.99.0; re-check in PH1)
+rust-toolchain.toml        pinned stable 1.100.0 (checked in PH1: 1.100.1 has no rust:*-bookworm image yet)
 .cargo/config.toml         ts-rs export dir (web/src/shared/api/contracts) and TS_RS_LARGE_INT=number
 crates/
   domain/                  entities, value objects, transitions     deps: thiserror
@@ -56,7 +56,8 @@ web/                       Vite + React + TS app (pnpm package, not a cargo crat
   src/shared/lib/          formatters, browser env (matchMedia, visibility, clipboard, open URL, download)
   src/shared/i18n/         translations.json + t()
   e2e/                     Playwright specs
-xtask/                     cargo xtask: check | arch | build-web | dist
+xtask/                     cargo xtask: check | arch | build-web | dist (dist = build-web + release vjump-manager,
+                           staged in dist/opt/vjump-manager/{bin,web})
 docker/                    start.sh, gpu_info.sh, start_process.sh, stop_process.sh, nginx conf,
                            config.ini, extra_model_paths.yaml, scripts/gdown_driver.py, wheels/
 resources/                 comfy_model_packs.json (bundled fallback snapshot)
@@ -119,7 +120,7 @@ Inside `web/`, ESLint (`@boundaries/eslint-plugin`) enforces: `app → features,
 | Format | `cargo fmt --all -- --check`; Prettier `--check` in `web/` | Diff |
 | Types | `tsc -b` in `web/` | Any type error |
 | Coverage | `cargo llvm-cov`: domain 90 %, application 80 %; Vitest: `web/src/**/*.ts` 80 % (lines) | Line coverage below those gates |
-| Contracts | JSON snapshot tests in `contracts` for every DTO and every LEG shape; the ts-rs output in `web/src/shared/api/contracts` has no diff after `cargo test` | Wire shape changes without a snapshot update, or the generated TS types differ from the committed files |
+| Contracts | JSON snapshot tests in `contracts` for every DTO and every LEG shape; `cargo xtask check` runs the exports in a temporary directory and compares paths and bytes with `web/src/shared/api/contracts` (D-39) | Wire shape changes without a snapshot update, or the generated TS types differ from the committed files |
 
 `cargo xtask check` runs everything above plus all tests. It is the single command agents run (AGENTS.md).
 

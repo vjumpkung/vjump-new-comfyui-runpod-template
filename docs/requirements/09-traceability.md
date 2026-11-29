@@ -66,7 +66,7 @@ Every legacy capability maps to a requirement, or to an explicit drop with its r
 
 ## 2. Decision log
 
-These decisions were made on 2026-11-27 by advisor review, unless noted; D-31..D-35 were made on 2026-11-29. Change one only through a new `D-n` that supersedes it.
+These decisions were made on 2026-11-27 by advisor review, unless noted. D-31..D-39 were made on 2026-11-29. Change one only through a new `D-n` that supersedes it.
 
 | ID | Decision | Why |
 |---|---|---|
@@ -105,6 +105,10 @@ These decisions were made on 2026-11-27 by advisor review, unless noted; D-31..D
 | D-33 | TypeScript wire types are generated from `crates/contracts` by ts-rs during `cargo test` (64-bit integers exported as `number`), committed, and drift-checked in CI | Keeps a single definition of the wire format (ADR-0002) without hand-written duplicates |
 | D-34 | PH0 (GPUI-web feasibility spike) is dropped. The browser-matrix baseline and the budget measurement move to the PH1 exit, and the 5,000-row fps check to the PH2 log viewer. PH1 is current. D-30's "PH0/PH6 browser matrix" now reads PH1/PH6 | The spike only de-risked GPUI on the web; the PH0 gate's fallback choice has been made by the user |
 | D-35 | The header uses DESIGN.md's translucent 80 % page colour with a 12 px backdrop blur. Supersedes D-17 | CSS supports `backdrop-filter` in every MUST browser |
+| D-36 | PH1 interim stand-ins. Until their own phase delivers them: LEG-1 answers fixed values (`cuda:false`, `gpu_name:""`, `pytorch_version:""`, `runpod_id:` `RUNPOD_POD_ID` or `""`, `status:"NOT_RUNNING"`, `ui:"COMFY"`; FR-BE-LEG-1, PH2); `docker/start.sh` only runs `exec vjump-manager serve` (FR-START-1..10, PH2/PH3); the Dockerfile and smoke stage copy only files that exist (`gpu_info.sh`/`start_process.sh`/`stop_process.sh` and `test/fake_comfy.py` PH2; `scripts/gdown_driver.py`, `resources/` PH3) | FR-CI-7 and FR-IMG-6 need a LEG-1 route and a `start.sh`; the gate forbids PH2/PH3 behaviour. LEG shape, paths and env names unchanged |
+| D-37 | PH1 IDs delivered in part. PH1 delivers the parts with a PH1 entry point; the rest ships with its feature: FR-FE-PLAT-5 WS open → PH2; FR-BE-CFG-1 `/internal/v1/*` → 404 `not_found` until PH2 (runtime)/PH3 (import); FR-BE-CFG-2 keys added per phase; FR-BE-CFG-3 WS PH2, `/internal/v1` PH2/PH3, LEG-2..4 PH3/PH4; FR-BE-CFG-6 WS 1001 PH2, aria2 stop PH3; NFR-SEC-1 child-env/argv/state/WS/API checks PH3; NFR-SEC-4 URL/count/remote-size limits PH3/PH4 (PH1: 1 MiB body); NFR-SEC-5 aria2 PH3 (PH1: 8010 loopback); NFR-SEC-6 CSRF PH5 (PH1: no CORS) | No code path exists before those phases; an early WS logs a console error, which the PH1 exit forbids |
+| D-38 | Internal cargo-chef stages. Stages are `uv → web-builder → rust-chef → rust-planner → rust-builder → runtime → smoke`; `rust-chef` = pinned Rust image + cargo-chef 0.1.78, `rust-planner` = `cargo chef prepare`. Every build passes `--target` (`smoke` is the last stage, so it would be the untargeted default) | FR-IMG-3's dependency cache needs a planner separate from cook/build |
+| D-39 | Linux CI runs `cargo xtask check` in the `rust` job. The contract check compares a clean export with the files in the checkout. The `web` job still checks and uploads the built shell. See FR-CI-2 and `01-architecture.md` §8. | Runs the same command used locally and detects deleted DTOs whose old TS files remain in the tree. |
 
 ## 3. Items to validate
 
@@ -118,7 +122,7 @@ These decisions were made on 2026-11-27 by advisor review, unless noted; D-31..D
 | RunPod proxy idle timeout (~100 s) and WebSocket behaviour | PH2 (design), PH6 (pod) | 10-minute idle WS test through the proxy |
 | Container disk recommendation | PH6 | Measured image size + 20 GB |
 | Load time through the RunPod proxy | PH6 | User-run acceptance (FR-FE-PERF-1) |
-| ts-rs output matches the contract JSON snapshots (optional fields, tagged WS frames) | PH1 | A test that compares generated types with the snapshots |
+| ts-rs output matches the contract JSON snapshots (optional fields, tagged WS frames) | PH1 | Validated by `crates/contracts/tests/ts_validation.rs`. Optional fields are omitted in JSON and declared with `?` in TS. Adjacent tagging and flattening preserve `{type, seq, data}` with `seq: number`. |
 
 ## 4. Sources (observed 2026-11-27 unless noted)
 

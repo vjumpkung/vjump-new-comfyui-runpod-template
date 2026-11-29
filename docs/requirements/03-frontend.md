@@ -10,7 +10,7 @@ The UI is a React + TypeScript single-page app built with Vite and served by the
 | FR-FE-PLAT-2 | P0 | PH1 | **No cross-origin isolation.** The UI MUST work without COOP/COEP headers, `crossOriginIsolated` and SharedArrayBuffer, which plain-HTTP VastAI can never provide. |
 | FR-FE-PLAT-3 | P0 | PH0 | **Dropped (D-31).** Was: renderer selection (WebGPU/WebGL2) for the GPUI canvas. A DOM UI has no renderer choice. |
 | FR-FE-PLAT-4 | P0 | PH1 | **Build.** `cargo xtask build-web` runs `pnpm --dir web install --frozen-lockfile` and `pnpm --dir web build` (`tsc -b && vite build`, content-hashed assets under `web/dist/assets/`). Then `web/scripts/postbuild.mjs` (Node built-ins only) writes `.br` + `.gz` next to each text asset. `pnpm dev` runs the Vite dev server with a proxy for `/api` (HTTP and WS) to `http://127.0.0.1:8000`. A size report fails the build above the budget (FR-FE-PERF-1). |
-| FR-FE-PLAT-5 | P0 | PH1 | **Entry point.** `web/src/app/main.tsx` is the composition root: it creates the QueryClient, opens the WebSocket connection, applies the theme and renders the app shell into `#root`, replacing the loading markup. |
+| FR-FE-PLAT-5 | P0 | PH1 | **Entry point.** `web/src/app/main.tsx` is the composition root: it creates the QueryClient, opens the WebSocket connection, applies the theme and renders the app shell into `#root`, replacing the loading markup. The WebSocket is opened from PH2, when `/api/v1/ws` exists (D-37). |
 | FR-FE-PLAT-6 | P0 | PH1 | **No third-party requests at runtime.** Fonts, icons and images come from our own origin (fonts bundled from `@fontsource` packages, emitted as files, never `data:` URIs). |
 
 **Browser support matrix (normative).** Stable channel, current version and the one before it.

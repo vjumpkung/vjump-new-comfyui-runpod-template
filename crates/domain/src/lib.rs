@@ -5,4 +5,5 @@
 
 #![warn(missing_docs)]
 
+pub mod comfy_runtime;
 pub mod shared;

@@ -198,8 +198,11 @@ FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1
 ARG DEBIAN_FRONTEND=noninteractive
 ARG VJ_SMOKE_HF=0
 
-RUN apt-get update && \
-    apt-get install --yes --no-install-recommends \
+# Use HTTPS before Ubuntu's ca-certificates package is installed.
+RUN --mount=type=bind,from=rust-chef,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/ubuntu-archive-ca.crt \
+    sed -i -E 's@http://(archive|security)\.ubuntu\.com/ubuntu/?@https://azure.archive.ubuntu.com/ubuntu/@g' /etc/apt/sources.list.d/ubuntu.sources && \
+    apt-get -o Acquire::https::CaInfo=/tmp/ubuntu-archive-ca.crt -o APT::Update::Error-Mode=any update && \
+    apt-get -o Acquire::https::CaInfo=/tmp/ubuntu-archive-ca.crt install --yes --no-install-recommends \
     aria2 \
     ca-certificates \
     curl \

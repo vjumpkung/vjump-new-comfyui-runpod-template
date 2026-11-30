@@ -10,7 +10,7 @@ export type DownloadRequest = {
  */
 url: string, 
 /**
- * Optional custom filename stem.
+ * Optional custom filename. The provider's extension is added unless the name already ends with it.
  */
 name?: string, 
 /**

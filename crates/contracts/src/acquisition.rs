@@ -74,7 +74,7 @@ pub struct DownloadFailure {
 pub struct DownloadRequest {
     /// Provider or direct HTTP(S) URL.
     pub url: String,
-    /// Optional custom filename stem.
+    /// Optional custom filename. The provider's extension is added unless the name already ends with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub name: Option<String>,

@@ -18,7 +18,7 @@ pub type PortFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 pub struct DownloadInput {
     /// Original private URL.
     pub url: String,
-    /// Custom filename stem or batch display label.
+    /// Custom filename (the provider extension is added unless present) or batch display label.
     pub name: Option<String>,
     /// Destination category.
     pub category: Category,

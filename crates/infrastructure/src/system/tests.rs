@@ -180,6 +180,35 @@ fn reports_available_and_total_bytes_for_a_fixture_directory() {
     assert!(probe_disk(&dir.path().join("not-mounted")).is_none());
 }
 
+/// Real NVML on an NVIDIA host: repeated probes must not leak eventfds. Run with
+/// `VJ_REAL_TOOLS=1 cargo test -p infrastructure -- --ignored`.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "needs an NVIDIA GPU: VJ_REAL_TOOLS=1 --ignored"]
+fn repeated_nvml_probes_do_not_leak_eventfds() {
+    if std::env::var("VJ_REAL_TOOLS").as_deref() != Ok("1") {
+        eprintln!("skipped: VJ_REAL_TOOLS is not 1");
+        return;
+    }
+    fn eventfds() -> usize {
+        std::fs::read_dir("/proc/self/fd")
+            .unwrap()
+            .filter_map(|entry| std::fs::read_link(entry.ok()?.path()).ok())
+            .filter(|target| target.to_str() == Some("anon_inode:[eventfd]"))
+            .count()
+    }
+    if probe_nvml().is_none() {
+        eprintln!("skipped: NVML is not available");
+        return;
+    }
+    let before = eventfds();
+    for _ in 0..30 {
+        probe_nvml();
+    }
+    let growth = eventfds().saturating_sub(before);
+    assert!(growth < 5, "eventfds grew by {growth} over 30 probes");
+}
+
 #[tokio::test(start_paused = true)]
 async fn refreshes_hardware_only_at_startup_and_while_clients_are_connected() {
     let system = System::new(SystemOptions::default());

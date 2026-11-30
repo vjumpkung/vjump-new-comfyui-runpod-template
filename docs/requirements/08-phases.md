@@ -10,7 +10,7 @@
 | PH3 | Downloads and catalog slice | Approved | 2026-11-29 |
 | PH4 | Custom nodes slice | Approved | 2026-11-29 |
 | PH5 | Outputs, settings, access, i18n, P1 features | Approved | 2026-11-29 |
-| PH6 | Hardening, acceptance, release | **Awaiting approval** | — |
+| PH6 | Hardening, acceptance, release | Approved | 2026-11-30 |
 
 Statuses: `Current — not started`, `Current — in progress`, `Awaiting approval`, `Approved`, `Blocked`, `Dropped` (a phase removed by a `D-n`). The agent sets `Awaiting approval` when it reports. Only after the user's explicit approval does it set `Approved` with the date, and the next phase to `Current — not started`.
 
@@ -113,7 +113,7 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
 
 ### PH6 — Hardening, acceptance, release
 
-**Scope:** NFR-SEC-9/10, NFR-COMPAT-1/3, FR-FE-A11Y-2, FR-IMG-8/9, FR-CI-9/10, FR-FE-SHELL-7, README user guide (RunPod and VastAI template setup, env table, ports, security notes, accessibility statement), the browser audit fixes recorded in D-54, and the owner acceptance fixes recorded in D-56.
+**Scope:** NFR-SEC-9/10, NFR-COMPAT-1/3, FR-FE-A11Y-2, FR-IMG-8/9, FR-CI-9/10, FR-FE-SHELL-7, README user guide (RunPod and VastAI template setup, env table, ports, security notes, accessibility statement), the browser audit fixes recorded in D-54, the owner acceptance fixes recorded in D-56, and the large-file Hugging Face fix recorded in D-57.
 **Exit criteria:**
 1. The full browser matrix (`03-frontend.md` §1) passes against the release candidate image.
 2. Security review findings are closed.
@@ -133,6 +133,7 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
 **Release follow-up (2026-11-30).** The owner reported testing `edge` and selected `v1.0.1` for the UI fixes (D-55). Chrome DevTools recorded CLS under 0.01 on Models at 390 and 1440 px and Overview at 390 px. The dark runtime badge and hovered trigger measured 7.15:1 and 7.60:1. The header fit at 768 px in English and 1024 px in Thai. Scroll to top passed keyboard and reduced-motion checks (D-54).
 
 **Acceptance fixes (D-56).** Linux fixtures reproduced the stop warning and verified a successful custom-node restart through the next HTTP readiness check. Chromium and Firefox with local fixtures verified the RunPod and VastAI shortcut states, header layout in English and Thai, download queue scrolling and stable columns, and log modal focus restoration.
+**Large Hugging Face files (D-57).** `hf download` with the manager's environment (`HF_HUB_DISABLE_XET=1`, huggingface_hub 2.5.0) refused `Minimax-h3_Singularity_ref2va_v2_bf16.safetensors` (66,280,498,488 bytes): "The file is too large to be downloaded using the regular download method". aria2 with the manager's flags fetched 23.8 GB of it from the resolve URL with a valid safetensors header, and a Range request at 66,000,000,000 returned 206. The resolver now sends files over 50,000,000,000 bytes to aria2, covered by `hugging_face_sends_files_over_the_hf_http_limit_to_aria2`. `cargo xtask check` passed 13 steps on Windows (ShellCheck skipped).
 
 **User-run acceptance checklist (exit criterion 3).** The user pays for and starts the pods. The agent does not.
 

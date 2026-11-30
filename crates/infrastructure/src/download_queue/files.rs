@@ -172,8 +172,18 @@ impl TargetCheck {
             custom_name,
             provider_name.extension().and_then(|part| part.to_str()),
         ) {
-            (Some(stem), Some(ext)) => SafeName::new(format!("{stem}.{ext}"))
-                .map_err(|_| AdapterFailure::permanent(FailureCode::Unsupported))?,
+            (Some(custom), Some(ext)) => {
+                let own = Path::new(custom.as_str());
+                let stem = match (
+                    own.file_stem().and_then(|part| part.to_str()),
+                    own.extension().and_then(|part| part.to_str()),
+                ) {
+                    (Some(stem), Some(found)) if found.eq_ignore_ascii_case(ext) => stem,
+                    _ => custom.as_str(),
+                };
+                SafeName::new(format!("{stem}.{ext}"))
+                    .map_err(|_| AdapterFailure::permanent(FailureCode::Unsupported))?
+            }
             (Some(stem), None) => stem.clone(),
             (None, _) => resolved.file_name.clone(),
         };

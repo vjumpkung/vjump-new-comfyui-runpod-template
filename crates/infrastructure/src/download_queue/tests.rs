@@ -257,10 +257,21 @@ async fn conflicts_integrity_and_disk_space_are_checked_before_publication() {
             .await,
         Err(QueueError::NameConflict)
     );
+    std::fs::write(path.join("chosen.v2.bin"), b"old").unwrap();
+    for name in ["chosen.v2", "chosen.bin", "chosen.BIN"] {
+        assert_eq!(
+            fixture
+                .queue
+                .enqueue(input(url, Some(name), None), DownloadMode::Custom)
+                .await,
+            Err(QueueError::NameConflict),
+            "{name}"
+        );
+    }
     let Ok(EnqueueResult::Created(numbered)) = fixture
         .queue
         .enqueue(
-            input(url, Some("chosen"), Some(ConflictPolicy::KeepBoth)),
+            input(url, Some("chosen.bin"), Some(ConflictPolicy::KeepBoth)),
             DownloadMode::Custom,
         )
         .await

@@ -290,6 +290,54 @@ async fn hugging_face_head_strips_auth_on_origin_change_and_stops_before_cdn() {
 }
 
 #[tokio::test]
+async fn hugging_face_sends_files_over_the_hf_http_limit_to_aria2() {
+    let hub = Fixture::start(|request| {
+        assert!(request.contains(&format!("authorization: Bearer {CANARY}")));
+        let size = match request.lines().next().unwrap() {
+            "HEAD /org/repo/resolve/main/big.safetensors HTTP/1.1" => 50_000_000_001_u64,
+            "HEAD /org/repo/resolve/main/edge.safetensors HTTP/1.1" => 50_000_000_000,
+            _ => panic!("unexpected fixture route"),
+        };
+        response("302 Found", &format!("Location: https://cdn.fixture.test/w?private=not-public\r\nX-Linked-Etag: \"{SHA}\"\r\nX-Linked-Size: {size}\r\n"), "")
+    })
+    .await;
+    let cdn = Fixture::start(|_| panic!("HEAD followed a CDN redirect")).await;
+    let mut model_sources = sources(false, true);
+    hub.route(&mut model_sources, "huggingface.co");
+    cdn.route(&mut model_sources, "cdn.fixture.test");
+    let big = resolve(
+        &model_sources,
+        "https://huggingface.co/org/repo/resolve/main/big.safetensors",
+    )
+    .await
+    .unwrap();
+    assert_eq!(big.expected_size, Some(50_000_000_001));
+    let TransferSource::Aria2 {
+        url,
+        hf_bearer,
+        signed: false,
+    } = big.source
+    else {
+        panic!("aria2 transfer expected")
+    };
+    assert_eq!(
+        url,
+        "https://huggingface.co/org/repo/resolve/main/big.safetensors"
+    );
+    assert_eq!(hf_bearer.as_deref(), Some(CANARY));
+    assert!(!url.contains("not-public") && !url.contains(CANARY));
+
+    let edge = resolve(
+        &model_sources,
+        "https://huggingface.co/org/repo/resolve/main/edge.safetensors",
+    )
+    .await
+    .unwrap();
+    assert_eq!(edge.expected_size, Some(50_000_000_000));
+    assert!(matches!(edge.source, TransferSource::HuggingFace { .. }));
+}
+
+#[tokio::test]
 async fn hugging_face_reads_matching_lfs_api_metadata_and_respects_redirect_limit() {
     let hub = Fixture::start(|request| {
         assert!(!request.contains("authorization:"));

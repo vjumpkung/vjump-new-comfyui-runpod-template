@@ -15,6 +15,8 @@ use crate::credentials::{Credential, CredentialKind};
 
 const HF_HOST: &str = "huggingface.co";
 const HF_REDIRECTS: usize = 3;
+/// huggingface_hub `MAX_HTTP_DOWNLOAD_SIZE`: hf refuses larger files over plain HTTP when Xet is disabled.
+const HF_HTTP_MAX_SIZE: u64 = 50_000_000_000;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct HuggingFaceRepo {
@@ -211,19 +213,28 @@ impl ModelSources {
             }
             size = size.or(api_size);
         }
-        Ok(ResolvedDownload {
-            identity: source.identity().clone(),
-            file_name: repo.name()?,
-            expected_hash: sha256,
-            expected_size: size,
-            source: TransferSource::HuggingFace {
+        let transfer = if size.is_some_and(|size| size > HF_HTTP_MAX_SIZE) {
+            TransferSource::Aria2 {
+                url: repo.url().into(),
+                hf_bearer: token.map(|token| token.as_str().to_owned()),
+                signed: false,
+            }
+        } else {
+            TransferSource::HuggingFace {
                 repo: repo.repo.clone(),
                 revision: repo.revision.clone(),
                 path: repo.path.clone(),
                 repo_type: repo.repo_type.map(str::to_owned),
                 url: repo.url().into(),
                 token: token.map(|token| token.as_str().to_owned()),
-            },
+            }
+        };
+        Ok(ResolvedDownload {
+            identity: source.identity().clone(),
+            file_name: repo.name()?,
+            expected_hash: sha256,
+            expected_size: size,
+            source: transfer,
         })
     }
 

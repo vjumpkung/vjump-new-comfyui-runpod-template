@@ -69,7 +69,7 @@ Layout follows DESIGN.md §Layout and §Navigation. It **replaces** the portable
 | FR-FE-SET-1 | P0 | PH3 | **Credentials.** CivitAI and Hugging Face rows, each with a status pill (`Not set` / `From env` / `Set this session`), a password input, Save and Clear. Values are never shown or read back. |
 | FR-FE-SET-2 | P0 | PH2 | **Appearance.** Theme: System / Light / Dark, defaulting to System through `prefers-color-scheme` and stored in `localStorage` (wrapped in try/catch). Switching disables transitions for one frame (DESIGN.md §Motion). |
 | FR-FE-SET-3 | P1 | PH5 | **Language** selector (English / Thai). It ships together with the Thai catalog (FR-FE-I18N-2); until then the UI is English only. The choice is stored in `localStorage`. |
-| FR-FE-SET-4 | P0 | PH2 | **About.** Manager version and commit, image tag, ComfyUI commit and secure-context status. Also the legacy header/footer links as plain text links: Report a problem (Facebook), Donate (Ko-fi), and the Thai tutorial on vjump.dev. |
+| FR-FE-SET-4 | P0 | PH2 | **About.** Manager version and commit, image tag, ComfyUI commit and secure-context status. Also the legacy header/footer links as plain text links: Report a problem (Facebook), Donate (Ko-fi), and Documentation: the Resource Manager guide on vjump.dev in the UI locale (EN `comfyui-runpod-resource-manager-en`, TH `comfyui-runpod-resource-manager`; D-61). |
 | FR-FE-SET-5 | P0 | PH5 | **Access.** Shows whether auth is on, and offers Log out. |
 
 ## 5. Design system mapping (FR-FE-DS)

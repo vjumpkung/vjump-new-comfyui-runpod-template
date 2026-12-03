@@ -320,7 +320,9 @@ describe('manager shell', () => {
     expect(window.localStorage.getItem('resource-manager.theme')).toBe('dark')
     navigate('Settings')
     expect(await screen.findByText('Manager version')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Thai RunPod tutorial' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Documentation' }).getAttribute('href')).toBe(
+      'https://vjump.dev/blog/tutorial/comfyui-runpod-resource-manager-en',
+    )
     fireEvent.click(screen.getByRole('radio', { name: 'System' }))
     expect(root.classList.contains('dark')).toBe(false)
     expect(window.localStorage.getItem('resource-manager.theme')).toBeNull()

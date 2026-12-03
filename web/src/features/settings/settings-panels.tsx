@@ -15,8 +15,11 @@ const themeChoices = ['light', 'dark', 'system'] as const
 const aboutLinks = [
   { label: 'settings.report', href: 'https://www.facebook.com/pixellatent/' },
   { label: 'settings.donate', href: 'https://ko-fi.com/vjumpkung' },
-  { label: 'settings.tutorial', href: 'https://vjump.dev/blog/tutorial/run-comfyui-using-runpod' },
 ] as const
+const tutorialLinks = {
+  en: 'https://vjump.dev/blog/tutorial/comfyui-runpod-resource-manager-en',
+  th: 'https://vjump.dev/blog/tutorial/comfyui-runpod-resource-manager',
+} as const
 
 export function Appearance() {
   const override = useThemeStore((state) => state.override)
@@ -129,6 +132,11 @@ export function Bandwidth({ limit, reload }: { limit: number; reload: () => Prom
 }
 
 export function About({ versions }: { versions?: SystemVersions }) {
+  const locale = useLocale((state) => state.locale)
+  const links = [
+    ...aboutLinks,
+    { label: 'settings.tutorial', href: tutorialLinks[locale] },
+  ] as const
   const fields = [
     ['settings.managerVersion', versions?.manager],
     ['settings.managerCommit', versions?.commit],
@@ -148,7 +156,7 @@ export function About({ versions }: { versions?: SystemVersions }) {
         ))}
       </dl>
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-        {aboutLinks.map(({ label, href }) => (
+        {links.map(({ label, href }) => (
           <li key={label}>
             <a
               className="inline-flex min-h-10 items-center text-control text-pink-ink underline underline-offset-4"

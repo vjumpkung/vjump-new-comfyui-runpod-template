@@ -41,7 +41,7 @@ crates/
   domain/                  entities, value objects, transitions     deps: thiserror
   application/             use cases, port traits, orchestration     deps: domain, thiserror, async-trait, futures-core
   infrastructure/          adapters: aria2 RPC, hf / gdown / git / uv / python / cloudflared subprocesses,
-                           reqwest (rustls), NVML (+ nvidia-smi fallback), JSON file stores, fs, YAML
+                           reqwest (rustls), NVML via nvidia-ml-py (+ nvidia-smi fallback), JSON file stores, fs, YAML
   contracts/               serde DTOs for REST + WS + LEG; TS types exported by ts-rs   deps: serde, serde_json, ts-rs
   server/                  axum + tower-http; controllers, presenters, WS hub, LEG adapters, static web,
                            CLI (serve | comfy … | downloads import …); composition root; bin `vjump-manager`

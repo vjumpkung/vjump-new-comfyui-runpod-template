@@ -117,6 +117,8 @@ The image uses PyTorch 2.10 cu130. Its kernels cover: `sm_75, sm_80, sm_86, sm_9
 
 The bundled SageAttention wheel covers SM 80, 86, 89 and 120 only. On other architectures (for example SM 90), ComfyUI runs without it. Do not add `--use-sage-attention` to `CMD` there. This is documented, not fixed.
 
+The GPU probe uses the `pynvml` module from `nvidia-ml-py`. The deprecated `pynvml` package would replace that module, so the image tells uv never to install it (`UV_EXCLUDE`), and a custom node that asks for `pynvml` gets `nvidia-ml-py` instead. To install the old package anyway, run `env -u UV_EXCLUDE uv pip install pynvml`.
+
 ## Accessibility statement
 
 What works:

@@ -101,6 +101,8 @@ wait_for_manager() {
 
 start_jupyter() {
   echo "[start] JupyterLab"
+  # Jupyter's output, login URL and token included, goes to jupyter.log and the
+  # boot log (D-64), so the token Jupyter really uses shows in the host's logs.
   jupyter lab \
     --allow-root \
     --ip=0.0.0.0 \
@@ -117,7 +119,7 @@ start_jupyter() {
     --ContentsManager.allow_hidden=True \
     --LabServerApp.copy_absolute_path=True \
     --ServerApp.token="${JUPYTER_TOKEN:-}" \
-    --ServerApp.password='' >/notebooks/jupyter.log 2>&1 &
+    --ServerApp.password='' > >(trap '' TERM INT; exec tee /notebooks/jupyter.log) 2>&1 &
   jupyter_pid=$!
 }
 

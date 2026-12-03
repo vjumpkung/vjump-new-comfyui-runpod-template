@@ -232,6 +232,7 @@ require "boot verifies and publishes the exact fixture bytes" \
   cmp -s <(printf 'PH3 boot download fixture\n') "$WORK/models/loras/boot-fixture.safetensors"
 require "Jupyter receives the configured port" grep -Fxq '18888' /notebooks/jupyter.log
 require "Jupyter receives the configured token" grep -Fxq -- '--ServerApp.token=smoke-test-token' /notebooks/jupyter.log
+require "Jupyter output reaches the boot log" grep -Fxq -- '--ServerApp.token=smoke-test-token' "$WORK/comfy.log"
 touch "$WORK/ready"
 require "runtime becomes running after readiness returns 200" wait_for_state running
 require "initial runtime owns the listening fixture process" test -n "$(owned_fixture_pid)"

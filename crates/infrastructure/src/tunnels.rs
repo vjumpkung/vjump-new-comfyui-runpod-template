@@ -1,7 +1,7 @@
 //! Startup and supervision of Cloudflare quick tunnels (FR-BE-TUN-1).
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     io,
     net::{Ipv4Addr, Ipv6Addr, SocketAddr},
     process::Stdio,
@@ -22,6 +22,9 @@ use crate::system::{LinkKind, Service, ServiceLink};
 const LISTENER_POLL: Duration = Duration::from_secs(1);
 const FIRST_RETRY: Duration = Duration::from_secs(5);
 const MAX_RETRY: Duration = Duration::from_secs(300);
+const STDERR_TAIL_LINES: usize = 20;
+const STDERR_LINE_BYTES: usize = 512;
+const STDERR_DRAIN: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TunnelState {
@@ -184,14 +187,22 @@ async fn run_cloudflared(
     let stderr = child.stderr.take().expect("cloudflared stderr is piped");
     let mut lines = BufReader::new(stderr).split(b'\n');
     let mut up_since = None;
+    let mut tail = VecDeque::new();
     loop {
         tokio::select! {
             status = child.wait() => {
-                log_exit(port, status);
+                let _ = time::timeout(STDERR_DRAIN, async {
+                    while let Ok(Some(line)) = lines.next_segment().await {
+                        push_tail(&mut tail, &line);
+                    }
+                })
+                .await;
+                log_exit(port, status, &tail);
                 break;
             }
             line = lines.next_segment() => match line {
                 Ok(Some(line)) => {
+                    push_tail(&mut tail, &line);
                     if up_since.is_none() && let Some(url) = parse_url(&line) {
                         tracing::info!("PORT : {port} - {url}");
                         publish(TunnelState::Up, Some(url.to_owned()));
@@ -199,7 +210,7 @@ async fn run_cloudflared(
                     }
                 }
                 Ok(None) => {
-                    log_exit(port, child.wait().await);
+                    log_exit(port, child.wait().await, &tail);
                     break;
                 }
                 Err(error) => {
@@ -213,13 +224,26 @@ async fn run_cloudflared(
     up_since
 }
 
-fn log_exit(port: u16, status: io::Result<std::process::ExitStatus>) {
+fn log_exit(port: u16, status: io::Result<std::process::ExitStatus>, stderr: &VecDeque<String>) {
     match status {
-        Ok(status) => tracing::warn!(port, %status, "cloudflared exited"),
+        Ok(status) => tracing::warn!(port, %status, ?stderr, "cloudflared exited"),
         Err(error) => {
-            tracing::warn!(port, error_kind = ?error.kind(), "could not wait for cloudflared")
+            tracing::warn!(port, error_kind = ?error.kind(), ?stderr, "could not wait for cloudflared")
         }
     }
+}
+
+fn push_tail(tail: &mut VecDeque<String>, line: &[u8]) {
+    let line = line.trim_ascii();
+    if line.is_empty() {
+        return;
+    }
+    if tail.len() == STDERR_TAIL_LINES {
+        tail.pop_front();
+    }
+    tail.push_back(
+        String::from_utf8_lossy(&line[..line.len().min(STDERR_LINE_BYTES)]).into_owned(),
+    );
 }
 
 fn parse_url(line: &[u8]) -> Option<&str> {
@@ -286,6 +310,30 @@ mod tests {
         ] {
             assert_eq!(parse_url(line.as_bytes()), None, "{line}");
         }
+    }
+
+    #[test]
+    fn keeps_a_bounded_stderr_tail() {
+        let mut tail = VecDeque::new();
+        push_tail(&mut tail, b" \t\r");
+        push_tail(&mut tail, b"");
+        assert!(tail.is_empty());
+
+        push_tail(&mut tail, b"ERR failed\r");
+        assert_eq!(tail[0], "ERR failed");
+
+        push_tail(&mut tail, &[b'a'; 600]);
+        assert_eq!(tail[1].len(), STDERR_LINE_BYTES);
+
+        push_tail(&mut tail, b"bad \xff");
+        assert!(tail[2].contains('\u{FFFD}'));
+
+        for index in 0..STDERR_TAIL_LINES {
+            push_tail(&mut tail, format!("line {index}").as_bytes());
+        }
+        assert_eq!(tail.len(), STDERR_TAIL_LINES);
+        assert_eq!(tail.front().map(String::as_str), Some("line 0"));
+        assert!(tail.iter().all(|line| line != "ERR failed"));
     }
 
     #[tokio::test(start_paused = true)]

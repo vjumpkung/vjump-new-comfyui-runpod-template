@@ -1,4 +1,6 @@
+import { Select } from '@base-ui/react/select'
 import { useQuery } from '@tanstack/react-query'
+import { Check, ChevronDown } from 'lucide-react'
 import { useState, type RefObject } from 'react'
 
 import { CustomUrl } from '@/features/models/custom-url'
@@ -17,6 +19,7 @@ import { inputClass } from '@/shared/ui/input'
 import { Section } from '@/shared/ui/section'
 
 import type { ManagerState } from './manager-state'
+import { QUEUE_SECTION_ID, revealQueue } from './reveal-queue'
 import { LoadState } from './shell/load-state'
 
 function LibrarySection({ categories }: { categories: ModelCategory[] }) {
@@ -32,16 +35,35 @@ function LibrarySection({ categories }: { categories: ModelCategory[] }) {
     <>
       <Field className="max-w-xs">
         <FieldLabel htmlFor="library-category">{t('library.category')}</FieldLabel>
-        <select
-          className={inputClass}
-          id="library-category"
-          value={category}
-          onChange={(event) => setChosen(event.target.value)}
-        >
-          {categories.map(({ name }) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
+        <Select.Root value={category} onValueChange={(value) => setChosen(value ?? undefined)}>
+          <Select.Trigger
+            id="library-category"
+            className={`${inputClass} flex items-center justify-between gap-2`}
+          >
+            <Select.Value />
+            <Select.Icon>
+              <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
+            </Select.Icon>
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner sideOffset={4} alignItemWithTrigger={false} className="isolate z-50">
+              <Select.Popup className="max-h-(--available-height) w-(--anchor-width) overflow-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
+                {categories.map(({ name }) => (
+                  <Select.Item
+                    key={name}
+                    value={name}
+                    className="flex min-h-9 cursor-default items-center justify-between gap-2 rounded-md px-3 text-control data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                  >
+                    <Select.ItemText>{name}</Select.ItemText>
+                    <Select.ItemIndicator>
+                      <Check className="size-4" aria-hidden="true" />
+                    </Select.ItemIndicator>
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
       </Field>
       <LoadState query={models} section={t('library.title')}>
         {(files) => <ModelLibrary key={category} category={category} files={files} />}
@@ -68,6 +90,10 @@ export function ModelsPage({
   const catalog = useQuery({ ...manager.catalog, refetchInterval: pollInterval })
   const downloads = useQuery({ ...manager.downloads, refetchInterval: pollInterval })
   const categories = useQuery({ ...manager.categories, refetchInterval: pollInterval })
+  const reloadAndReveal = () => {
+    revealQueue()
+    return manager.reloadDownloads()
+  }
 
   return (
     <>
@@ -82,7 +108,7 @@ export function ModelsPage({
           submitRef={submitRef}
         />
       </Section>
-      <Section title={t('models.queue')}>
+      <Section id={QUEUE_SECTION_ID} title={t('models.queue')}>
         <p className="text-label text-muted-foreground">
           {t('models.queue.volume', {
             free: free === undefined ? t('common.unavailable') : formatBytes(free),
@@ -93,7 +119,7 @@ export function ModelsPage({
         </LoadState>
       </Section>
       <Section title={t('models.importExport')}>
-        <ImportExport reloadDownloads={manager.reloadDownloads} />
+        <ImportExport reloadDownloads={reloadAndReveal} />
       </Section>
       <Section title={t('library.title')}>
         <LoadState query={categories} section={t('library.title')}>
@@ -107,7 +133,7 @@ export function ModelsPage({
               catalog={data}
               previewOptions={manager.packPreview}
               refreshPacks={manager.refreshPacks}
-              reloadDownloads={manager.reloadDownloads}
+              reloadDownloads={reloadAndReveal}
             />
           )}
         </LoadState>

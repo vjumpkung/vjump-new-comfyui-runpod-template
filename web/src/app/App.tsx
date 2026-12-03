@@ -30,6 +30,7 @@ import { useConnection, type ManagerState } from './manager-state'
 import { ModelsPage } from './models-page'
 import { NodesPage } from './nodes-page'
 import { OutputsPage } from './outputs-page'
+import { revealQueue } from './reveal-queue'
 import { Header, pageLabel } from './shell/header'
 import { LoadState } from './shell/load-state'
 import { ScrollToTop } from './shell/scroll-to-top'
@@ -96,6 +97,7 @@ export function App({ manager }: { manager: ManagerState }) {
     try {
       const { result } = await createDownload(request)
       toast.success(result)
+      revealQueue()
       void manager.reloadDownloads()
     } catch (error) {
       const choices = conflictChoices(error)

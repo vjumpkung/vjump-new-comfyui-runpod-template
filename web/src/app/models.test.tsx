@@ -156,6 +156,29 @@ describe('PH3 browser flows', () => {
     await waitFor(() => expect(packCheckbox.getAttribute('aria-checked')).toBe('false'))
   })
 
+  it('scrolls to the queue after a custom URL is queued', async () => {
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: scrollIntoView,
+    })
+    try {
+      setup({ 'POST /api/v1/downloads': () => Response.json({ result: 'queued' }) })
+      navigate('Models')
+      await enterDownload()
+      const queue = document.getElementById('download-queue')
+      expect(queue).not.toBeNull()
+      // Base UI also scrolls highlighted options into view, so look for the queue among the calls.
+      await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(queue))
+      expect(scrollIntoView.mock.calls[scrollIntoView.mock.contexts.indexOf(queue)]).toEqual([
+        { behavior: 'smooth', block: 'start' },
+      ])
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  })
+
   it('reposts a custom request with the selected conflict policy and displays the server outcome', async () => {
     const post = vi
       .fn()
@@ -360,9 +383,12 @@ describe('PH3 browser flows', () => {
       'POST /api/v1/library/rename': rename,
     })
     navigate('Models')
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Library category' }), {
-      target: { value: 'unet' },
+    fireEvent.keyDown(await screen.findByRole('combobox', { name: 'Library category' }), {
+      key: 'ArrowDown',
     })
+    const unet = await screen.findByRole('option', { name: 'unet' })
+    fireEvent.pointerDown(unet)
+    fireEvent.click(unet)
     fireEvent.click(await screen.findByRole('button', { name: `Rename ${file.name}` }))
     const dialog = await screen.findByRole('dialog', { name: 'Rename model' })
     const newName = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'New name' })

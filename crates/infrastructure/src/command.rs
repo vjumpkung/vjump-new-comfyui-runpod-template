@@ -259,6 +259,7 @@ mod tests {
             "HOME",
             "LC_ALL",
             "UV_INDEX_URL",
+            "UV_EXCLUDE",
             "PIP_INDEX_URL",
             "NVIDIA_VISIBLE_DEVICES",
             "CUDA_VISIBLE_DEVICES",

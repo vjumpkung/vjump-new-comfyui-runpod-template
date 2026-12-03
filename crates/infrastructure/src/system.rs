@@ -1,7 +1,5 @@
 //! Cached system probes and service links (FR-BE-SYS-1..6).
 
-#[cfg(target_os = "linux")]
-mod nvml;
 #[cfg(test)]
 mod tests;
 
@@ -25,6 +23,7 @@ const VOLUME: &str = "/notebooks/my-runpod-volume";
 const REFRESH: Duration = Duration::from_secs(5);
 const QUICK_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const TORCH_PROBE_TIMEOUT: Duration = Duration::from_secs(60);
+const GPU_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
 const TORCH_SCRIPT: &str = r#"
 import json
@@ -43,6 +42,57 @@ print(json.dumps({
     "cuda_version": torch.version.cuda,
     "device_name": device_name,
 }))
+"#;
+
+// On a MIG-enabled GPU the parent device cannot report memory, so each MIG instance is read.
+const NVML_SCRIPT: &str = r#"
+import json
+import pynvml
+
+
+def text(value):
+    return value.decode() if isinstance(value, bytes) else value
+
+
+def read(handle):
+    memory = pynvml.nvmlDeviceGetMemoryInfo(handle)
+    return {
+        "name": text(pynvml.nvmlDeviceGetName(handle)),
+        "vram_total": memory.total,
+        "vram_used": memory.used,
+    }
+
+
+pynvml.nvmlInit()
+try:
+    gpus = []
+    for index in range(pynvml.nvmlDeviceGetCount()):
+        handle = pynvml.nvmlDeviceGetHandleByIndex(index)
+        try:
+            current, _ = pynvml.nvmlDeviceGetMigMode(handle)
+            mig = current == pynvml.NVML_DEVICE_MIG_ENABLE
+        except pynvml.NVMLError:
+            mig = False
+        instances = []
+        if mig:
+            for slot in range(pynvml.nvmlDeviceGetMaxMigDeviceCount(handle)):
+                try:
+                    instance = pynvml.nvmlDeviceGetMigDeviceHandleByIndex(handle, slot)
+                    instances.append(read(instance))
+                except pynvml.NVMLError:
+                    continue
+        gpus.extend(instances or [read(handle)])
+    driver = text(pynvml.nvmlSystemGetDriverVersion())
+    try:
+        cuda = pynvml.nvmlSystemGetCudaDriverVersion_v2()
+    except (pynvml.NVMLError, AttributeError):
+        try:
+            cuda = pynvml.nvmlSystemGetCudaDriverVersion()
+        except pynvml.NVMLError:
+            cuda = None
+finally:
+    pynvml.nvmlShutdown()
+print(json.dumps({"gpus": gpus, "driver": driver, "cuda_driver": cuda}))
 "#;
 
 /// Values supplied by the manager's startup configuration.
@@ -410,15 +460,12 @@ async fn relay_updates(
 
 async fn refresh_hardware(cache: &watch::Sender<SystemSnapshot>, clients: watch::Receiver<usize>) {
     poll_hardware(clients, || async {
-        let (nvml, disks) = tokio::task::spawn_blocking(|| {
-            (
-                probe_nvml(),
-                [probe_disk(Path::new(VOLUME)), probe_disk(Path::new("/"))],
-            )
+        let disks = tokio::task::spawn_blocking(|| {
+            [probe_disk(Path::new(VOLUME)), probe_disk(Path::new("/"))]
         })
         .await
         .unwrap_or_default();
-        let gpu = match nvml {
+        let gpu = match probe_nvml().await {
             Some(gpu) => Some(gpu),
             None => probe_smi().await,
         };
@@ -533,14 +580,56 @@ struct GpuSample {
     from_nvml: bool,
 }
 
-#[cfg(target_os = "linux")]
-fn probe_nvml() -> Option<GpuSample> {
-    nvml::probe()
+#[derive(Deserialize)]
+struct NvmlOutput {
+    gpus: Vec<NvmlGpu>,
+    driver: String,
+    cuda_driver: Option<i64>,
 }
 
-#[cfg(not(target_os = "linux"))]
-fn probe_nvml() -> Option<GpuSample> {
-    None
+#[derive(Deserialize)]
+struct NvmlGpu {
+    name: String,
+    vram_total: u64,
+    vram_used: u64,
+}
+
+fn parse_nvml(stdout: &[u8]) -> Option<GpuSample> {
+    let stdout = std::str::from_utf8(stdout).ok()?;
+    let result: NvmlOutput = stdout
+        .lines()
+        .rev()
+        .find_map(|line| serde_json::from_str(line).ok())?;
+    let cuda_driver = result
+        .cuda_driver
+        .filter(|&version| version > 0 && !result.gpus.is_empty())
+        .map(|version| format!("{}.{}", version / 1000, version % 1000 / 10));
+    let gpus = result
+        .gpus
+        .into_iter()
+        .zip(0..)
+        .map(|(gpu, index)| Gpu {
+            index,
+            name: gpu.name,
+            vram_total: gpu.vram_total,
+            vram_used: gpu.vram_used,
+            driver: result.driver.clone(),
+        })
+        .collect();
+    Some(GpuSample {
+        gpus,
+        cuda_driver,
+        from_nvml: true,
+    })
+}
+
+async fn probe_nvml() -> Option<GpuSample> {
+    let mut command = Command::new(PYTHON);
+    command.args(["-I", "-c", NVML_SCRIPT]);
+    command_output(command, GPU_PROBE_TIMEOUT)
+        .await
+        .filter(|output| output.status.success())
+        .and_then(|output| parse_nvml(&output.stdout))
 }
 
 async fn probe_smi() -> Option<GpuSample> {
@@ -601,10 +690,11 @@ fn parse_smi_rows(stdout: &[u8]) -> Option<Vec<Gpu>> {
 }
 
 fn mib_as_bytes(field: &str) -> Option<u64> {
-    match field {
-        "[N/A]" | "N/A" | "[Not Supported]" => Some(0),
-        _ => field.parse::<u64>().ok()?.checked_mul(1024 * 1024),
+    // nvidia-smi prints placeholders such as `[N/A]` or `[Insufficient Permissions]`.
+    if field == "N/A" || (field.starts_with('[') && field.ends_with(']')) {
+        return Some(0);
     }
+    field.parse::<u64>().ok()?.checked_mul(1024 * 1024)
 }
 
 fn parse_smi_cuda(stdout: &[u8]) -> Option<String> {

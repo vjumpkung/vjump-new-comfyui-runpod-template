@@ -92,6 +92,17 @@ fn parses_gpu_rows_and_cuda_driver_from_smi_fixtures() {
     assert_eq!(gpus[1].index, 3);
     assert_eq!(gpus[1].name, "NVIDIA GPU, revision 2");
     assert!(parse_smi_rows(b"0, NVIDIA GPU, corrupt, 0, 590.44.01").is_none());
+    let restricted = parse_smi_rows(
+        b"0, NVIDIA RTX PRO 6000 Blackwell Server Edition, [Insufficient Permissions], [Insufficient Permissions], 580.95.05\n",
+    )
+    .unwrap();
+    assert_eq!(restricted.len(), 1);
+    assert_eq!(
+        restricted[0].name,
+        "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    );
+    assert_eq!((restricted[0].vram_total, restricted[0].vram_used), (0, 0));
+    assert_eq!(restricted[0].driver, "580.95.05");
     assert!(parse_smi_rows(b"").unwrap().is_empty());
     assert_eq!(
         parse_smi_cuda(b"| NVIDIA-SMI 590.44.01     CUDA UMD Version: 13.1 |").as_deref(),
@@ -102,6 +113,41 @@ fn parses_gpu_rows_and_cuda_driver_from_smi_fixtures() {
         Some("13.0")
     );
     assert!(parse_smi_cuda(b"CUDA Version: N/A").is_none());
+}
+
+#[test]
+fn parses_nvml_probe_with_mig_instances() {
+    let sample = parse_nvml(
+        br#"diagnostic on stdout
+{"gpus":[{"name":"NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb","vram_total":51539607552,"vram_used":1048576},{"name":"NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb","vram_total":51539607552,"vram_used":0},{"name":"NVIDIA RTX 4090","vram_total":25757220864,"vram_used":2671771648}],"driver":"580.95.05","cuda_driver":13000}
+"#,
+    )
+    .unwrap();
+    assert!(sample.from_nvml);
+    assert_eq!(sample.cuda_driver.as_deref(), Some("13.0"));
+    assert_eq!(
+        sample.gpus.iter().map(|gpu| gpu.index).collect::<Vec<_>>(),
+        [0, 1, 2]
+    );
+    assert_eq!(
+        sample.gpus[0].name,
+        "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb"
+    );
+    assert_eq!(sample.gpus[0].vram_total, 51_539_607_552);
+    assert_eq!(sample.gpus[0].vram_used, 1_048_576);
+    assert_eq!(sample.gpus[2].name, "NVIDIA RTX 4090");
+    assert!(sample.gpus.iter().all(|gpu| gpu.driver == "580.95.05"));
+
+    let empty = parse_nvml(br#"{"gpus":[],"driver":"580.95.05","cuda_driver":13000}"#).unwrap();
+    assert!(empty.gpus.is_empty());
+    assert!(empty.cuda_driver.is_none());
+    let unknown = parse_nvml(
+        br#"{"gpus":[{"name":"GPU","vram_total":1,"vram_used":0}],"driver":"1","cuda_driver":null}"#,
+    )
+    .unwrap();
+    assert!(unknown.cuda_driver.is_none());
+    assert!(parse_nvml(b"Traceback (most recent call last):\n").is_none());
+    assert!(parse_nvml(b"").is_none());
 }
 
 #[test]
@@ -180,33 +226,23 @@ fn reports_available_and_total_bytes_for_a_fixture_directory() {
     assert!(probe_disk(&dir.path().join("not-mounted")).is_none());
 }
 
-/// Real NVML on an NVIDIA host: repeated probes must not leak eventfds. Run with
-/// `VJ_REAL_TOOLS=1 cargo test -p infrastructure -- --ignored`.
-#[cfg(target_os = "linux")]
-#[test]
+/// Real NVML on an NVIDIA host. Run with `VJ_REAL_TOOLS=1 cargo test -p infrastructure -- --ignored`.
+#[tokio::test]
 #[ignore = "needs an NVIDIA GPU: VJ_REAL_TOOLS=1 --ignored"]
-fn repeated_nvml_probes_do_not_leak_eventfds() {
+async fn real_nvml_probe_reports_unique_gpus_with_memory() {
     if std::env::var("VJ_REAL_TOOLS").as_deref() != Ok("1") {
         eprintln!("skipped: VJ_REAL_TOOLS is not 1");
         return;
     }
-    fn eventfds() -> usize {
-        std::fs::read_dir("/proc/self/fd")
-            .unwrap()
-            .filter_map(|entry| std::fs::read_link(entry.ok()?.path()).ok())
-            .filter(|target| target.to_str() == Some("anon_inode:[eventfd]"))
-            .count()
-    }
-    if probe_nvml().is_none() {
+    let Some(sample) = probe_nvml().await else {
         eprintln!("skipped: NVML is not available");
         return;
-    }
-    let before = eventfds();
-    for _ in 0..30 {
-        probe_nvml();
-    }
-    let growth = eventfds().saturating_sub(before);
-    assert!(growth < 5, "eventfds grew by {growth} over 30 probes");
+    };
+    let mut indices: Vec<u32> = sample.gpus.iter().map(|gpu| gpu.index).collect();
+    indices.sort_unstable();
+    indices.dedup();
+    assert_eq!(indices.len(), sample.gpus.len());
+    assert!(sample.gpus.iter().all(|gpu| gpu.vram_total > 0));
 }
 
 #[tokio::test(start_paused = true)]

@@ -29,8 +29,8 @@ export function comfyOpenUrl(
   const comfy = links.find((link) => link.service === 'comfyui')
   if (!comfy) return undefined
   const target =
-    platform === 'vast'
-      ? links.find((link) => link.service === 'tunnel' && link.port === comfy.port)
-      : comfy
+    comfy.kind === 'absolute' || platform !== 'vast'
+      ? comfy
+      : links.find((link) => link.service === 'tunnel' && link.port === comfy.port)
   return target && serviceUrl(target, pageHref)
 }

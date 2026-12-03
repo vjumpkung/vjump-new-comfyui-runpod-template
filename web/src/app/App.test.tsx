@@ -208,7 +208,22 @@ describe('manager shell', () => {
     await waitFor(() => expect(shortcut.hasAttribute('href')).toBe(false))
   })
 
-  it('opens the VastAI tunnel only while a ComfyUI tunnel is available', async () => {
+  it('opens the VastAI public IP link and ignores tunnel updates', async () => {
+    const direct = 'http://203.0.113.3:28188/'
+    mockServer(runtime, system, [{ ...services[0], kind: 'absolute', url: direct }, services[1]])
+    const { manager } = renderApp()
+    const header = within(screen.getByRole('banner'))
+    await header.findByText('Running')
+    const shortcut = header.getByRole('link', { name: 'Open ComfyUI' })
+    await waitFor(() => expect(shortcut.getAttribute('href')).toBe(direct))
+    const url = 'https://comfy.trycloudflare.com/'
+    act(() => {
+      manager.onFrame({ type: 'tunnel.updated', seq: 2, data: { port: 8188, state: 'up', url } })
+    })
+    expect(shortcut.getAttribute('href')).toBe(direct)
+  })
+
+  it('falls back to the VastAI ComfyUI tunnel only while it is available', async () => {
     const { manager } = renderApp()
     const header = within(screen.getByRole('banner'))
     await header.findByText('Running')

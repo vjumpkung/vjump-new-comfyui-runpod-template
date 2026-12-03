@@ -100,7 +100,7 @@ VastAI sets `PUBLIC_IPADDR`, `VAST_TCP_PORT_<n>` and `VAST_CONTAINERLABEL` / `CO
 
 ## Security notes
 
-- **JupyterLab has no token by default** (legacy). Anyone who reaches port 8888 or its tunnel gets a root shell. Set `JUPYTER_TOKEN`.
+- **JupyterLab has no token by default** (legacy). Anyone who reaches port 8888 or its tunnel gets a root shell. Set `JUPYTER_TOKEN`. Jupyter's login URL, token included, is printed in the container log (D-64), so anyone who can read that log can log in.
 - **Quick tunnels are public URLs**, and they are on by default for ports 8000, 8188 and 8888 (`ENABLE_CF_TUNNEL=1`, `CF_TUNNEL_PORTS`). Narrow them with `CF_TUNNEL_PORTS=8000`, or turn them off with `ENABLE_CF_TUNNEL=0`.
 - **VastAI ports are public** on the raw IP.
 - **The manager is open unless `MANAGER_AUTH_TOKEN` is set.** The token protects only the manager (port 8000). ComfyUI (8188, 3001) and JupyterLab have no manager auth. RunPod proxy URLs are reachable by anyone who knows them.

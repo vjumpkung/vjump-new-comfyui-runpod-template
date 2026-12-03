@@ -710,6 +710,37 @@ impl ProtectedPackages {
     }
 }
 
+/// A deprecated package and the maintained package installed in its place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PackageReplacement {
+    /// The normalized name of the deprecated package.
+    pub deprecated: &'static str,
+    /// The normalized name of the package installed instead.
+    pub replacement: &'static str,
+}
+
+/// Deprecated packages that custom nodes must not install: the installer installs the
+/// replacement instead (FR-BE-NODE-4, D-63). `nvidia-ml-py` provides the `pynvml` module.
+#[derive(Debug, Clone, Copy)]
+pub struct DeprecatedPackages;
+
+impl DeprecatedPackages {
+    /// `(deprecated, replacement)`, both normalized.
+    const REPLACEMENTS: [(&'static str, &'static str); 1] = [("pynvml", "nvidia-ml-py")];
+
+    /// The replacement for the deprecated package a requirement spec names, if it names one.
+    pub fn replacement(spec: &str) -> Option<PackageReplacement> {
+        let name = ProtectedPackages::requirement_name(spec)?;
+        Self::REPLACEMENTS
+            .into_iter()
+            .find(|(deprecated, _)| *deprecated == name)
+            .map(|(deprecated, replacement)| PackageReplacement {
+                deprecated,
+                replacement,
+            })
+    }
+}
+
 fn is_name_start(c: char) -> bool {
     c.is_ascii_alphanumeric()
 }
@@ -866,6 +897,16 @@ impl RequirementEntry {
         match self {
             Self::Spec { line } => ProtectedPackages::protected_name(line),
             Self::Editable(target) => ProtectedPackages::protected_name(target),
+            _ => None,
+        }
+    }
+
+    /// The maintained package installed instead of the deprecated one this entry names, if it
+    /// names one. Editable entries are checked through their `#egg=` fragment.
+    pub fn replacement(&self) -> Option<PackageReplacement> {
+        match self {
+            Self::Spec { line } => DeprecatedPackages::replacement(line),
+            Self::Editable(target) => DeprecatedPackages::replacement(target),
             _ => None,
         }
     }
@@ -1960,6 +2001,29 @@ mod tests {
         }
     }
 
+    #[test]
+    fn deprecated_packages_map_pynvml_to_nvidia_ml_py() {
+        let pynvml = Some(PackageReplacement {
+            deprecated: "pynvml",
+            replacement: "nvidia-ml-py",
+        });
+        for (spec, replacement) in [
+            ("pynvml", pynvml),
+            ("PyNVML>=11", pynvml),
+            ("pynvml[x]==11.5 ; sys_platform == \"linux\"", pynvml),
+            ("pynvml @ https://x/y.zip", pynvml),
+            ("https://x/pynvml-11.5.0-py3-none-any.whl", pynvml),
+            ("git+https://x/y#egg=pynvml", pynvml),
+            ("nvidia-ml-py", None),
+            ("nvidia-ml-py3", None),
+            ("pynvml-utils", None),
+            ("torch", None),
+            ("https://x/y.zip", None),
+        ] {
+            assert_eq!(DeprecatedPackages::replacement(spec), replacement, "{spec}");
+        }
+    }
+
     // --- requirements parser ---
 
     fn spec(line: &str) -> RequirementEntry {
@@ -2144,6 +2208,7 @@ mod tests {
         assert_eq!(plain.line().as_deref(), Some("six>=1"));
         assert_eq!(plain.install_args(), Some(strings(&["six>=1"])));
         assert_eq!(plain.protected_name(), None);
+        assert_eq!(plain.replacement(), None);
 
         let editable = RequirementEntry::Editable("git+https://x/y#egg=torch".to_owned());
         assert_eq!(
@@ -2155,7 +2220,17 @@ mod tests {
             Some(strings(&["-e", "git+https://x/y#egg=torch"]))
         );
         assert_eq!(editable.protected_name(), Some("torch"));
+        assert_eq!(editable.replacement(), None);
         assert_eq!(spec("Torch>=2").protected_name(), Some("torch"));
+
+        let replaced = RequirementEntry::Editable("git+https://x/y#egg=pynvml".to_owned());
+        let nvidia = Some(PackageReplacement {
+            deprecated: "pynvml",
+            replacement: "nvidia-ml-py",
+        });
+        assert_eq!(replaced.replacement(), nvidia);
+        assert_eq!(spec("pynvml==11.5.0").replacement(), nvidia);
+        assert_eq!(spec("pynvml==11.5.0").protected_name(), None);
 
         for other in [
             RequirementEntry::Include("a".to_owned()),
@@ -2166,6 +2241,7 @@ mod tests {
             assert_eq!(other.line(), None);
             assert_eq!(other.install_args(), None);
             assert_eq!(other.protected_name(), None);
+            assert_eq!(other.replacement(), None);
         }
     }
 

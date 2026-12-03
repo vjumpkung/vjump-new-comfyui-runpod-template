@@ -445,13 +445,29 @@ impl<'a> InstallNodeDependencies<'a> {
                 continue;
             }
 
+            // A deprecated package is installed as its replacement, without version, extras or
+            // markers, and is reported under the replacement's name (D-63).
+            let (line, args) = match entry.replacement() {
+                Some(replacement) => {
+                    log(format!(
+                        "{prefix} REPLACED {line} with {} ({} is deprecated)",
+                        replacement.replacement, replacement.deprecated
+                    ));
+                    (
+                        replacement.replacement.to_owned(),
+                        vec![replacement.replacement.to_owned()],
+                    )
+                }
+                None => (line, entry.install_args().unwrap_or_default()),
+            };
+
             log(format!("{prefix} Installing {line}"));
             let install = InstallLine {
                 cwd: (*cwd).to_owned(),
                 pins: pins.clone(),
                 constraints: constraints.clone(),
                 globals: globals.clone(),
-                args: entry.install_args().unwrap_or_default(),
+                args,
             };
             let result = self.workspace.install_line(repo, install, log).await;
             match result {
@@ -1391,6 +1407,65 @@ mod tests {
         assert!(outcome.installs[0].1.constraints.is_empty());
         assert!(outcome.installs[0].1.globals.is_empty());
         assert_eq!(outcome.message(0), "Installed repo.");
+    }
+
+    #[test]
+    fn replaces_deprecated_pynvml_with_nvidia_ml_py() {
+        let outcome = run(
+            requirements_script(vec![spec("pynvml==11.5.0"), spec("six")]),
+            GateState::default(),
+            &[REPO_URL],
+        );
+        let logs = outcome.logs(0);
+        let start = logs
+            .iter()
+            .position(|line| line.starts_with("[1/2]"))
+            .unwrap();
+        assert_eq!(
+            logs[start..],
+            [
+                "[1/2] REPLACED pynvml==11.5.0 with nvidia-ml-py (pynvml is deprecated)",
+                "[1/2] Installing nvidia-ml-py",
+                "uv: nvidia-ml-py",
+                "[1/2] OK nvidia-ml-py (0.0s)",
+                "[2/2] Installing six",
+                "uv: six",
+                "[2/2] OK six (0.0s)",
+                "Dependencies finished in 0.0s: 2 installed, 0 skipped (protected), 0 failed",
+            ]
+        );
+        // uv only ever receives the replacement: no version, extras or markers, never pynvml.
+        let runs: Vec<&[String]> = outcome
+            .installs
+            .iter()
+            .map(|(_, line)| line.args.as_slice())
+            .collect();
+        assert_eq!(
+            runs,
+            [&strings(&["nvidia-ml-py"])[..], &strings(&["six"])[..]]
+        );
+        assert!(!outcome.calls.iter().any(|call| call.contains("pynvml")));
+        assert_eq!(outcome.message(0), "Installed repo.");
+
+        // A failed replacement is reported under its own name.
+        let failing = Script {
+            install_elapsed_ms: 40,
+            failure_elapsed_ms: 250,
+            install_errors: HashMap::from([(
+                "nvidia-ml-py".to_owned(),
+                "error: no wheel\nsecond line".to_owned(),
+            )]),
+            ..requirements_script(vec![spec("pynvml==11.5.0"), spec("six")])
+        };
+        let outcome = run(failing, GateState::default(), &[REPO_URL]);
+        let logs = outcome.logs(0);
+        assert!(logs.contains(&"[1/2] FAILED nvidia-ml-py: error: no wheel (0.3s)".to_owned()));
+        assert!(!logs.iter().any(|line| line.contains("FAILED pynvml")));
+        assert_eq!(outcome.status(0), NodeItemStatus::Installed);
+        assert_eq!(
+            outcome.message(0),
+            "Installed repo, but 1 requirement(s) failed: nvidia-ml-py"
+        );
     }
 
     #[test]

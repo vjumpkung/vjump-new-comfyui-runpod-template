@@ -1,0 +1,3 @@
+# uv never installs these packages (UV_EXCLUDE, D-63). pynvml is deprecated; its releases replace
+# the pynvml module that nvidia-ml-py provides, and the GPU probe imports that module.
+pynvml

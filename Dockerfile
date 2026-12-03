@@ -179,6 +179,9 @@ RUN --mount=type=cache,id=uv-cache,target=/root/.cache/uv \
 WORKDIR /notebooks
 
 COPY docker/config.ini ./ComfyUI/user/__manager__/config.ini
+# uv skips the deprecated pynvml: nvidia-ml-py (via nvitop) provides the pynvml module (D-63).
+COPY docker/uv_excludes.txt /etc/uv/excludes.txt
+ENV UV_EXCLUDE=/etc/uv/excludes.txt
 COPY docker/extra_model_paths.yaml ./ComfyUI/extra_model_paths.yaml
 
 COPY --chmod=755 docker/start.sh docker/gpu_info.sh docker/start_process.sh docker/stop_process.sh /notebooks/
@@ -191,6 +194,10 @@ RUN ln -s /opt/vjump-manager/bin/vjump-manager /usr/local/bin/vjump-manager
 # Build-time checks (FR-IMG-7): the build fails if any of them fails.
 RUN python --version | grep -E '^Python 3\.12\.' && \
     uv pip show torch | grep -E '^Version: 2\.10\.0(\+|$)' && \
+    uv pip install --dry-run --offline --no-cache pynvml 2>&1 | grep -F 'Would make no changes' && \
+    ! uv pip list --format freeze | grep -i '^pynvml==' && \
+    uv pip show nvidia-ml-py && \
+    /opt/venv/bin/python -I -c 'import pynvml' && \
     hf version && \
     aria2c --version && \
     git --version && \

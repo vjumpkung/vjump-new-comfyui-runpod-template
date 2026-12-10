@@ -5,6 +5,7 @@
 
 pub mod catalog;
 pub mod categories;
+pub mod comfy_api;
 pub mod comfy_runtime;
 pub mod command;
 pub mod config;

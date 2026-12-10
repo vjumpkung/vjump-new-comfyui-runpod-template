@@ -11,6 +11,7 @@
 | PH4 | Custom nodes slice | Approved | 2026-11-29 |
 | PH5 | Outputs, settings, access, i18n, P1 features | Approved | 2026-11-29 |
 | PH6 | Hardening, acceptance, release | Approved | 2026-11-30 |
+| PH7 | Comfy MCP endpoint | Awaiting approval | — |
 
 Statuses: `Current — not started`, `Current — in progress`, `Awaiting approval`, `Approved`, `Blocked`, `Dropped` (a phase removed by a `D-n`). The agent sets `Awaiting approval` when it reports. Only after the user's explicit approval does it set `Approved` with the date, and the next phase to `Current — not started`.
 
@@ -155,6 +156,34 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
   - Repeat the same workflow steps as on RunPod.
 - **Report back.** Pass or fail for each step, the timings, and env names only. Never send tokens.
 - **After acceptance (criterion 4).** Push the verified commit and `v1.0.1` at the owner's request. Check the `edge` and `1.0.1` image labels with `docker buildx imagetools inspect`. Publish the workflow-generated draft after the tag checks pass (D-55).
+
+### PH7 — Comfy MCP endpoint
+
+**Scope:** FR-BE-MCP-1..11, NFR-SEC-11, the amendments to FR-BE-AUTH-1, NFR-SEC-4 and NFR-SEC-6, the new `POST /mcp` row in `04-contracts.md` §2, the README "Connect an MCP client" section, ADR-0004 and D-65. Code: `crates/server/src/http/mcp/` and the ComfyUI HTTP client `crates/infrastructure/src/comfy_api.rs`.
+**Exit criteria:**
+1. FR-BE-MCP-1..11 are implemented, with tests at the right level (`01-architecture.md` §9).
+2. **Access tests** pass: a valid bearer without `Origin` is accepted. A wrong or missing bearer gets 401. The 11th failure within a minute from one IP gets 429 with `Retry-After`. A cross-site `Origin` gets 403. A bearer on `/api/v1/*` gets 401. With the token unset, `/mcp` is open. The canary token is absent from the logs and from every header a tool can see.
+3. **MCP tests** pass: `initialize` and `tools/list` return the 12 tools. `queue_prompt` succeeds and reports `node_errors` on a 400. `get_job` returns `done` and returns the current state at the wait limit. `get_output` returns an image inline under the 4 MiB cap and metadata with a view URL over it. A 17 MiB body gets 413. With ComfyUI not running, a tool returns the "ComfyUI is <state>" tool error.
+4. `cargo xtask check` exits 0.
+5. The facts marked *(to validate)* are proven against the pinned ComfyUI commit and the pinned `rmcp` version (`09-traceability.md` §3): ComfyUI `GET /models` and `GET /models/{folder}`, the `/view` `preview` parameter, the shape of the 400 `node_errors` response of `POST /prompt`, and the `rmcp` stateless and JSON-response behaviour. A fact that differs is corrected in the docs through a `D-n` before the report.
+6. **User-run acceptance** (checklist below). The user pays for and starts the pods.
+
+**Local verification.**
+
+- `cargo xtask check` passes all its steps. Record the number of steps and the platform. ShellCheck may be skipped on Windows.
+- The access tests (criterion 2) and the MCP tests (criterion 3) run against fixtures: a local fake ComfyUI HTTP server for the ComfyUI endpoints, and the real `rmcp` service on the public router.
+- The to-validate facts (criterion 5) are checked against ComfyUI at the image's pinned commit in a disposable container. The records go here when done.
+
+**User-run acceptance checklist (exit criterion 6).** The user pays for and starts the pods. The agent does not.
+
+- **RunPod (HTTPS proxy).** Boot the image with `MANAGER_AUTH_TOKEN` set, then:
+  - Add the server: `claude mcp add --transport http comfy https://<pod>-8000.proxy.runpod.net/mcp --header "Authorization: Bearer <token>"`.
+  - List the tools and confirm that all 12 appear.
+  - Generate one image through the tools (`queue_prompt`, `get_job`), then view it with `get_output`.
+  - Download one model with `download_model` and watch it with `list_downloads`.
+  - Repeat the add with a wrong token and confirm 401.
+- **VastAI.** Repeat the same steps through `http://<PUBLIC_IPADDR>:<mapped 8000 port>/mcp`, or through the port 8000 tunnel URL.
+- **Report back.** Pass or fail for each step. Never send tokens.
 
 ## 5. Definition of done (every phase)
 

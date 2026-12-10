@@ -67,7 +67,7 @@ Browser (Chrome / Firefox)
 | `05-container.md` | `FR-IMG-*`, `FR-START-*`: Dockerfile, layout, ports, env vars, `start.sh`, `custom_script.sh` compatibility |
 | `06-ci-cd.md` | `FR-CI-*`: workflows, tags, caches, smoke and E2E tests |
 | `07-nfr.md` | `NFR-*`: security, performance, reliability, observability, UX, maintainability, compatibility |
-| `08-phases.md` | Phases PH0–PH6, exit criteria, **approval gate**, report template, phase status |
+| `08-phases.md` | Phases PH0–PH7, exit criteria, **approval gate**, report template, phase status |
 | `09-traceability.md` | Legacy parity matrix, decision log `D-*`, items to validate, sources |
 | `../adr/` | ADR-0003 (UI technology; supersedes ADR-0001), ADR-0002 (architecture) |
 | `/DESIGN.md` | Visual design system (normative for every UI decision) |

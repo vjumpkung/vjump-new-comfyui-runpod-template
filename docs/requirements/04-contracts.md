@@ -50,6 +50,7 @@ Every wire type is defined once in `crates/contracts`, and every shape has a JSO
 | POST `/auth/login` | form or JSON `{token}` | `204` + `Set-Cookie` · `401` · `429` | PH5 |
 | POST `/auth/logout` · GET `/auth/session` | — | `204` · `{authenticated, auth_enabled}` | PH5 |
 | GET `/diagnostics` | — | ZIP attachment with `manager.log`, `comfy.log` and `snapshot.json` | PH5 (P1) |
+| POST `/mcp` (not under `/api/v1`) | An MCP JSON-RPC 2.0 message in the `rmcp` streamable-HTTP format; `Authorization: Bearer <token>` when auth is on (FR-BE-MCP-2). Body ≤ 16 MiB | The JSON-RPC response (`application/json`). `401` · `403` (cross-site `Origin`) · `413` · `429` come from the manager | PH7 |
 
 `InstalledNode` has `{name, enabled, remote, branch, commit, dirty}`. The three
 Git text fields can be null. An outputs listing returns
@@ -58,6 +59,8 @@ and epoch milliseconds. A model-library listing returns `[{name,size,mtime_ms}]`
 Rename accepts `{category,name,new_name}`.
 
 `/internal/v1/*` (loopback port only): POST `runtime/{start,stop,restart}`, GET `runtime/status`, POST `downloads/import` (`{url}`), used by the CLI (FR-BE-CFG-1).
+
+`/mcp` is served on the public port only. Its wire format belongs to `rmcp`, so the §1 conventions (the 1 MiB cap and the error envelope) do not apply to it, and it has no ts-rs types (FR-BE-MCP-1, NFR-SEC-4).
 
 Loopback download import returns `202 {received}` once the list is validated and scheduled. Submit the public v1 import to get per-item admission results. The bundled catalog uses `fetched_at_ms: 0` when there is no fetch timestamp.
 

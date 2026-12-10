@@ -19,8 +19,8 @@ use axum::{
 use infrastructure::{comfy_runtime::ComfyRuntime, system::System, tunnels::Tunnels};
 use serde::{Deserialize, Serialize};
 
-use super::{error, error_response, is_api_path};
-use session::{LoginOutcome, matching_origin, request_ip, secure};
+use super::{error, error_response, is_api_path, mcp};
+use session::{Check, LoginOutcome, matching_origin, request_ip, secure};
 
 pub(crate) use session::Access;
 
@@ -73,6 +73,13 @@ async fn guard(State(access): State<Access>, request: Request, next: Next) -> Re
     if !access.enabled() {
         return next.run(request).await;
     }
+    // MCP clients are not browsers: they send the manager token as a bearer header instead
+    // of holding a session cookie. No other path accepts one.
+    if path == mcp::PATH
+        && let Some(token) = bearer_token(request.headers())
+    {
+        return no_store(bearer(&access, request, &token, next).await);
+    }
 
     let exempt = matches!(path, "/login" | "/access.css" | "/api/v1/health")
         || (path.starts_with("/api/v1/auth/")
@@ -103,6 +110,65 @@ async fn guard(State(access): State<Access>, request: Request, next: Next) -> Re
     // Vite assets are ordinarily immutable. An authenticated response must not be reusable
     // by a shared cache or by a browser after the session cookie has been cleared.
     no_store(response)
+}
+
+/// The token of an `Authorization: Bearer` header. The scheme is case-insensitive.
+fn bearer_token(headers: &HeaderMap) -> Option<String> {
+    let (scheme, token) = headers
+        .get(header::AUTHORIZATION)?
+        .to_str()
+        .ok()?
+        .split_once(' ')?;
+    scheme
+        .eq_ignore_ascii_case("bearer")
+        .then(|| token.trim().to_owned())
+}
+
+/// A valid bearer token replaces the session cookie and the mutation Origin requirement. A
+/// browser-sent Origin must still match, and the header is dropped before the MCP service.
+async fn bearer(access: &Access, mut request: Request, token: &str, next: Next) -> Response {
+    let client = request_ip(
+        request
+            .extensions()
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|peer| peer.0.ip()),
+        request.headers(),
+    );
+    match access.verify_bearer(client, token) {
+        Check::Accepted => {}
+        Check::Rejected => {
+            return access_error(
+                mcp::PATH,
+                StatusCode::UNAUTHORIZED,
+                "unauthorized",
+                "The bearer token is incorrect.",
+            );
+        }
+        Check::Limited(retry_after) => {
+            let mut response = access_error(
+                mcp::PATH,
+                StatusCode::TOO_MANY_REQUESTS,
+                "rate_limited",
+                "Too many attempts. Try again in a minute.",
+            );
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, retry_after.into());
+            return response;
+        }
+    }
+    if request.headers().contains_key(header::ORIGIN)
+        && !matching_origin(request.uri(), request.headers())
+    {
+        return access_error(
+            mcp::PATH,
+            StatusCode::FORBIDDEN,
+            "forbidden",
+            "Origin must match the manager.",
+        );
+    }
+    request.headers_mut().remove(header::AUTHORIZATION);
+    next.run(request).await
 }
 
 fn origin_required(request: &Request) -> bool {

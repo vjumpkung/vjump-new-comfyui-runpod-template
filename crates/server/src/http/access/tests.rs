@@ -5,7 +5,7 @@ use axum::{
     Router,
     body::{Body, to_bytes},
     extract::{ConnectInfo, Request},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::Response,
     routing::post,
 };
@@ -36,11 +36,24 @@ fn state() -> Arc<AppState> {
     ))
 }
 
-fn public(web: &TempDir) -> Router {
-    let access = Access::new(Some(CANARY));
+/// Stands in for the MCP service: it reports whether the bearer header reached it.
+async fn mcp_probe(headers: HeaderMap) -> &'static str {
+    if headers.contains_key(header::AUTHORIZATION) {
+        "leaked"
+    } else {
+        "clean"
+    }
+}
+
+fn public_with(web: &TempDir, access: Access) -> Router {
     let routes = auth_routes(access.clone())
-        .route("/api/v1/action", post(|| async { StatusCode::NO_CONTENT }));
+        .route("/api/v1/action", post(|| async { StatusCode::NO_CONTENT }))
+        .route("/mcp", post(mcp_probe));
     public_with_access(state(), web.path().to_path_buf(), routes, access)
+}
+
+fn public(web: &TempDir) -> Router {
+    public_with(web, Access::new(Some(CANARY)))
 }
 
 async fn send(
@@ -274,4 +287,204 @@ async fn native_login_redirects_and_limits_failed_logins_by_observed_peer() {
     let response = login_json(&router, CANARY, &[("x-forwarded-for", "192.0.2.4")]).await;
     assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
     assert!(response.headers().contains_key(header::RETRY_AFTER));
+}
+
+fn bearer(token: &str) -> String {
+    format!("Bearer {token}")
+}
+
+#[tokio::test]
+async fn a_bearer_token_replaces_the_cookie_and_origin_on_mcp_and_is_dropped_before_the_service() {
+    let web = TempDir::new().unwrap();
+    let router = public(&web);
+    let authorization = bearer(CANARY);
+    let response = send(
+        &router,
+        "POST",
+        "/mcp",
+        &[("authorization", &authorization)],
+        String::new(),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    assert_eq!(body(response).await, "clean");
+    // The scheme is case-insensitive, and a matching browser Origin is fine.
+    let lower = format!("bearer {CANARY}");
+    let response = send(
+        &router,
+        "POST",
+        "/mcp",
+        &[
+            ("authorization", &lower),
+            ("origin", "http://manager.test:8000"),
+        ],
+        String::new(),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body(response).await, "clean");
+}
+
+#[tokio::test]
+async fn a_bearer_with_a_cross_site_origin_is_forbidden() {
+    let web = TempDir::new().unwrap();
+    let router = public(&web);
+    let authorization = bearer(CANARY);
+    for origin in [
+        "https://elsewhere.test:8000",
+        "null",
+        "http://manager.test:8001",
+    ] {
+        let response = send(
+            &router,
+            "POST",
+            "/mcp",
+            &[("authorization", &authorization), ("origin", origin)],
+            String::new(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{origin}");
+    }
+}
+
+#[tokio::test]
+async fn a_wrong_or_missing_bearer_on_mcp_is_unauthorized() {
+    let web = TempDir::new().unwrap();
+    let router = public(&web);
+    let wrong = bearer("wrong-canary-token");
+    let response = send(
+        &router,
+        "POST",
+        "/mcp",
+        &[("authorization", &wrong)],
+        String::new(),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let text = body(response).await;
+    assert!(!text.contains(CANARY) && !text.contains("wrong-canary-token"));
+    for headers in [
+        &[][..],
+        &[("authorization", "Basic Y2FuYXJ5OnRva2Vu")],
+        &[("authorization", "Bearer")],
+    ] {
+        assert_eq!(
+            send(&router, "POST", "/mcp", headers, String::new())
+                .await
+                .status(),
+            StatusCode::UNAUTHORIZED,
+            "{headers:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn bearer_failures_share_the_login_rate_limit() {
+    let web = TempDir::new().unwrap();
+    let router = public(&web);
+    let wrong = bearer("wrong-canary-token");
+    for _ in 0..10 {
+        assert_eq!(
+            send(
+                &router,
+                "POST",
+                "/mcp",
+                &[("authorization", &wrong)],
+                String::new()
+            )
+            .await
+            .status(),
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    let right = bearer(CANARY);
+    let response = send(
+        &router,
+        "POST",
+        "/mcp",
+        &[("authorization", &right)],
+        String::new(),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(response.headers().contains_key(header::RETRY_AFTER));
+    // Wrong logins and wrong bearers draw on one budget.
+    let response = login_json(&router, CANARY, &[]).await;
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn a_bearer_is_not_accepted_outside_mcp() {
+    let web = TempDir::new().unwrap();
+    let router = public(&web);
+    let authorization = bearer(CANARY);
+    let headers = [("authorization", authorization.as_str())];
+    for (method, path) in [
+        ("GET", "/api/v1/system"),
+        ("POST", "/api/v1/action"),
+        ("GET", "/mcp/"),
+        ("GET", "/"),
+    ] {
+        let response = send(&router, method, path, &headers, String::new()).await;
+        assert_ne!(response.status(), StatusCode::OK, "{method} {path}");
+        assert_ne!(response.status(), StatusCode::NO_CONTENT, "{method} {path}");
+    }
+    assert_eq!(
+        send(&router, "GET", "/api/v1/system", &headers, String::new())
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        send(&router, "POST", "/api/v1/action", &headers, String::new())
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[tokio::test]
+async fn mcp_without_a_bearer_keeps_the_cookie_and_origin_rules() {
+    let web = TempDir::new().unwrap();
+    let router = public(&web);
+    assert_eq!(
+        send(&router, "POST", "/mcp", &[], String::new())
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let login = login_json(&router, CANARY, &[]).await;
+    let set_cookie = login.headers()[header::SET_COOKIE].to_str().unwrap();
+    let cookie = set_cookie.split(';').next().unwrap();
+    assert_eq!(
+        send(
+            &router,
+            "POST",
+            "/mcp",
+            &[("cookie", cookie)],
+            String::new()
+        )
+        .await
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    let response = send(
+        &router,
+        "POST",
+        "/mcp",
+        &[("cookie", cookie), ("origin", "http://manager.test:8000")],
+        String::new(),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn mcp_is_open_when_no_token_is_configured() {
+    let web = TempDir::new().unwrap();
+    let router = public_with(&web, Access::new(None));
+    let response = send(&router, "POST", "/mcp", &[], String::new()).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body(response).await, "clean");
 }

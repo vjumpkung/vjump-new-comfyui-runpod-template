@@ -37,6 +37,13 @@ pub(super) enum LoginOutcome {
     Limited(u64),
 }
 
+/// Result of checking a submitted token, shared by the login form and the bearer header.
+pub(super) enum Check {
+    Accepted,
+    Rejected,
+    Limited(u64),
+}
+
 impl Access {
     pub(crate) fn new(token: Option<&str>) -> Self {
         Self(token.map(|token| {
@@ -78,7 +85,26 @@ impl Access {
         let Some(access) = &self.0 else {
             return LoginOutcome::Rejected;
         };
-        let mut attempts = access.attempts.lock().expect("login attempts lock");
+        match access.check(client, token) {
+            Check::Accepted => LoginOutcome::Accepted(access.issue_session(now_seconds())),
+            Check::Rejected => LoginOutcome::Rejected,
+            Check::Limited(retry_after) => LoginOutcome::Limited(retry_after),
+        }
+    }
+
+    /// Checks a bearer token against the manager token. A failure counts against the same
+    /// per-IP limit as a failed login.
+    pub(super) fn verify_bearer(&self, client: IpAddr, token: &str) -> Check {
+        match &self.0 {
+            Some(access) => access.check(client, token),
+            None => Check::Rejected,
+        }
+    }
+}
+
+impl Enabled {
+    fn check(&self, client: IpAddr, token: &str) -> Check {
+        let mut attempts = self.attempts.lock().expect("login attempts lock");
         let now = Instant::now();
         if now.duration_since(attempts.swept) >= LOGIN_WINDOW {
             attempts.failures.retain(|_, failures| {
@@ -99,28 +125,20 @@ impl Access {
             && let Some(first) = failures.front()
         {
             let remaining = LOGIN_WINDOW - now.duration_since(*first);
-            return LoginOutcome::Limited(remaining.as_secs().max(1));
+            return Check::Limited(remaining.as_secs().max(1));
         }
         // ring verifies the fixed-length HMAC tag in constant time, regardless of the
         // supplied token's length. Keep the check and failure record atomic for each IP.
-        if hmac::verify(
-            &access.login_key,
-            token.as_bytes(),
-            access.verifier.as_ref(),
-        )
-        .is_err()
-        {
+        if hmac::verify(&self.login_key, token.as_bytes(), self.verifier.as_ref()).is_err() {
             failures.push_back(now);
-            return LoginOutcome::Rejected;
+            return Check::Rejected;
         }
         if failures.is_empty() {
             attempts.failures.remove(&client);
         }
-        LoginOutcome::Accepted(access.issue_session(now_seconds()))
+        Check::Accepted
     }
-}
 
-impl Enabled {
     fn issue_session(&self, issued: u64) -> String {
         let expires = issued + MAX_AGE;
         let payload = format!("{issued}.{expires}");

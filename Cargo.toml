@@ -29,6 +29,8 @@ http-body-util = "=0.1.5"
 hyper = "=1.13.0"
 hyper-util = "=0.1.21"
 reqwest = { version = "=0.13.5", default-features = false }
+rmcp = { version = "=3.13.0", default-features = false }
+schemars = { version = "=1.2.3", default-features = false }
 percent-encoding = "=2.3.2"
 futures-util = "=0.3.34"
 libc = "=0.2.191"

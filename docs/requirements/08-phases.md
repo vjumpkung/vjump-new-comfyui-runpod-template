@@ -11,7 +11,7 @@
 | PH4 | Custom nodes slice | Approved | 2026-11-29 |
 | PH5 | Outputs, settings, access, i18n, P1 features | Approved | 2026-11-29 |
 | PH6 | Hardening, acceptance, release | Approved | 2026-11-30 |
-| PH7 | Comfy MCP endpoint | Awaiting approval | — |
+| PH7 | Comfy MCP endpoint | Approved | 2026-12-12 |
 
 Statuses: `Current — not started`, `Current — in progress`, `Awaiting approval`, `Approved`, `Blocked`, `Dropped` (a phase removed by a `D-n`). The agent sets `Awaiting approval` when it reports. Only after the user's explicit approval does it set `Approved` with the date, and the next phase to `Current — not started`.
 
@@ -184,6 +184,8 @@ All eight browser matrix cells passed. Chrome 158, Chrome for Testing 157, Firef
   - Repeat the add with a wrong token and confirm 401.
 - **VastAI.** Repeat the same steps through `http://<PUBLIC_IPADDR>:<mapped 8000 port>/mcp`, or through the port 8000 tunnel URL.
 - **Report back.** Pass or fail for each step. Never send tokens.
+
+**Owner acceptance (2026-12-12).** The owner reported testing on a real pod and approved PH7. Per-step results and the platform were not recorded.
 
 ## 5. Definition of done (every phase)
 

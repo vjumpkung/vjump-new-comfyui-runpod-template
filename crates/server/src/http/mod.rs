@@ -11,6 +11,7 @@ mod health;
 mod layers;
 pub(crate) mod legacy;
 mod logs;
+pub(crate) mod mcp;
 pub(crate) mod model_catalog;
 pub(crate) mod nodes;
 pub(crate) mod runtime;

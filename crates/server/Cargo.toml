@@ -22,6 +22,8 @@ infrastructure.workspace = true
 percent-encoding.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 ring = "=0.17.14"
+rmcp = { workspace = true, features = ["macros", "server", "transport-streamable-http-server"] }
+schemars = { workspace = true, features = ["derive", "std"] }
 serde.workspace = true
 serde_json.workspace = true
 time = { workspace = true, features = ["formatting"] }

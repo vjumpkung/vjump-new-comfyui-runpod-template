@@ -139,7 +139,9 @@ async fn create(
     }
 }
 
-fn submitted(result: EnqueueResult) -> (DownloadOutcome, Option<domain::acquisition::DownloadJob>) {
+pub(super) fn submitted(
+    result: EnqueueResult,
+) -> (DownloadOutcome, Option<domain::acquisition::DownloadJob>) {
     match result {
         EnqueueResult::Created(job) => (DownloadOutcome::Created, Some(job)),
         EnqueueResult::Retrying(job) => (DownloadOutcome::Retrying, Some(job)),

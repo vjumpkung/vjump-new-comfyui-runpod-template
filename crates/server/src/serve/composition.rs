@@ -6,11 +6,13 @@ use application::health::{BuildInfo, GetHealth};
 use axum::Router;
 use contracts::v1::{TunnelState, TunnelUpdate, WsEvent};
 use infrastructure::{
+    comfy_api::ComfyApi,
     comfy_runtime::{ComfyRuntime, RuntimeSettings},
     config::Config,
+    download_queue::DownloadQueue,
     program_log::ProgramLog,
     shared::redact::Redactor,
-    system::{System, SystemOptions},
+    system::{Service, System, SystemOptions},
     tunnels::{self, Tunnels},
 };
 use tokio::{
@@ -19,7 +21,7 @@ use tokio::{
 };
 
 use crate::http::{
-    AppState, access, diagnostics, legacy, loopback_runtime_routes, loopback_with_routes,
+    AppState, access, diagnostics, legacy, loopback_runtime_routes, loopback_with_routes, mcp,
     public_runtime_routes, public_with_access, runtime, system,
     ws::{QUEUE_CAPACITY, WsHub},
 };
@@ -98,6 +100,13 @@ pub(super) async fn build(
         events,
     )
     .with_client_guard(move || system_client.connect_client());
+    let mcp_routes = mcp_routes(
+        config.runtime.port,
+        &runtime,
+        &system,
+        &acquisition.queue,
+        &stop,
+    )?;
     let log_hub = hub.clone();
     let log_pump = Arc::clone(&log);
     let log_task = tokio::spawn(async move {
@@ -139,7 +148,8 @@ pub(super) async fn build(
             .merge(acquisition.public)
             .merge(nodes.public)
             .merge(diagnostics_routes)
-            .merge(access_routes),
+            .merge(access_routes)
+            .merge(mcp_routes),
         access,
     );
     let loopback = loopback_with_routes(
@@ -156,6 +166,34 @@ pub(super) async fn build(
         acquisition_task: acquisition.task,
         nodes_task: nodes.task,
     })
+}
+
+/// `POST /mcp`: the client for the loopback ComfyUI plus the handles its tools read.
+fn mcp_routes(
+    comfy_port: u16,
+    runtime: &ComfyRuntime,
+    system: &System,
+    downloads: &DownloadQueue,
+    stop: &watch::Receiver<bool>,
+) -> Result<Router, String> {
+    let comfy = ComfyApi::new(comfy_port)
+        .map_err(|error| format!("cannot initialize the ComfyUI client: {error}"))?;
+    let runtime = runtime.clone();
+    let system = system.clone();
+    Ok(mcp::routes(mcp::Mcp {
+        comfy: Arc::new(comfy),
+        runtime: Arc::new(move || runtime.snapshot().state),
+        comfy_url: Arc::new(move || {
+            system
+                .snapshot()
+                .links(&[])
+                .into_iter()
+                .find(|link| link.service == Service::Comfyui)
+                .and_then(|link| link.url)
+        }),
+        downloads: downloads.clone(),
+        stop: stop.clone(),
+    }))
 }
 
 async fn create_runtime(

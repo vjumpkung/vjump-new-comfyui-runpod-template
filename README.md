@@ -109,6 +109,39 @@ VastAI sets `PUBLIC_IPADDR`, `VAST_TCP_PORT_<n>` and `VAST_CONTAINERLABEL` / `CO
 - Logout clears the browser session only. Rotate `MANAGER_AUTH_TOKEN` to invalidate every session.
 - Never put real tokens in screenshots or shared logs. The manager redacts known tokens in its logs.
 
+## Connect an MCP client
+
+The manager serves an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp` on port 8000. An AI client can use it to inspect nodes and models, queue a workflow, fetch the result and download models on your pod. With Claude Code:
+
+```bash
+# RunPod (HTTPS proxy)
+claude mcp add --transport http comfy https://<pod-id>-8000.proxy.runpod.net/mcp --header "Authorization: Bearer <token>"
+
+# VastAI (the mapped port 8000 on the raw IP, or the port 8000 tunnel URL)
+claude mcp add --transport http comfy http://<PUBLIC_IPADDR>:<mapped 8000 port>/mcp --header "Authorization: Bearer <token>"
+```
+
+`<token>` is your `MANAGER_AUTH_TOKEN`. To keep the token out of a committed file, put it in an environment variable and use `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "comfy": {
+      "type": "http",
+      "url": "https://<pod-id>-8000.proxy.runpod.net/mcp",
+      "headers": { "Authorization": "Bearer ${MANAGER_AUTH_TOKEN}" }
+    }
+  }
+}
+```
+
+Tools: `get_status`, `list_node_types`, `get_node_info`, `list_models`, `queue_prompt`, `get_job`, `get_output`, `upload_image`, `interrupt`, `free_memory`, `download_model`, `list_downloads`.
+
+- **Set `MANAGER_AUTH_TOKEN`.** Without it, `/mcp` is open to anyone who can reach port 8000.
+- The token travels in a request header, so prefer an HTTPS URL (the RunPod proxy or a tunnel) over a raw IP.
+- Wrong tokens count against the same limit as the login: 10 failures per minute per IP. On RunPod every client shares one IP, so a misconfigured MCP client can block browser logins for a minute.
+- The tools cannot start or stop ComfyUI or install custom nodes. ComfyUI itself (8188, 3001) stays unauthenticated.
+
 ## GPU support
 
 Any NVIDIA GPU whose driver supports CUDA 13. Check that `nvidia-smi` reports CUDA 13.x.
@@ -153,6 +186,6 @@ Work follows the phased plan in `docs/requirements/`, which is the source of tru
 | [`05-container.md`](docs/requirements/05-container.md) | Dockerfile, ports, env vars, `start.sh` |
 | [`06-ci-cd.md`](docs/requirements/06-ci-cd.md) | Workflows, tags, smoke and E2E tests |
 | [`07-nfr.md`](docs/requirements/07-nfr.md) | Security, performance, reliability, compatibility |
-| [`08-phases.md`](docs/requirements/08-phases.md) | Phases PH0–PH6, exit criteria, report template |
+| [`08-phases.md`](docs/requirements/08-phases.md) | Phases PH0–PH7, exit criteria, report template |
 | [`09-traceability.md`](docs/requirements/09-traceability.md) | Legacy parity, decisions, open items, sources |
 | [`docs/adr/`](docs/adr/) | Architecture decision records |

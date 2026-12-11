@@ -67,9 +67,9 @@ Loopback download import returns `202 {received}` once the list is validated and
 ## 3. Key DTOs
 
 ```text
-SystemInfo    { platform:"runpod"|"vast"|"local", pod_id?, public_ip?, gpus:[{index,name,vram_total,vram_used,driver}],
+SystemInfo    { platform:"runpod"|"vast"|"local", pod_id?, public_ip?, gpus:[{index,name,vram_total,vram_used,utilization?,driver}],
                 gpu_reason?:"no_gpu", cuda_driver?, torch:{state:"pending"|"ok"|"failed", cuda_available?, torch_version?, cuda_version?, device_name?},
-                disks:[{mount,free,total}], versions:{manager,commit,image_tag?,comfyui_commit?,comfyui_date_ms?,python?},
+                disks:[{mount,free,total}], cpu_percent?, memory?:{used,total}, versions:{manager,commit,image_tag?,comfyui_commit?,comfyui_date_ms?,python?},
                 secure_hint:"https"|"http" }
 ServiceLink   { service:"comfyui"|"jupyter"|"manager"|"nginx"|"tunnel", label, port, url?, kind:"absolute"|"same_host" }
 RuntimeStatus { state:"stopped"|"starting"|"running"|"stopping"|"crashed"|"external", pid?, since_ms,
@@ -96,7 +96,7 @@ Presence      { state:"unset"|"env"|"runtime" }
 | `resync` | `{reason:"overflow"\|"restart"}` | The session queue overflowed |
 | `runtime.status` | `RuntimeStatus` | Lifecycle change |
 | `log.lines` | `{lines:[LogLine]}` | Batched ≤ 10 Hz |
-| `system.updated` | `{gpus, disks, torch}` | Probe finished, or VRAM/disk changed (≤ 0.2 Hz) |
+| `system.updated` | `{gpus, disks, torch, cpu_percent?, memory?}` | Probe finished, or hardware use/disk changed (≤ 0.2 Hz) |
 | `tunnel.updated` | `{port, state:"starting"\|"up"\|"down", url?}` | Tunnel change |
 | `catalog.updated` | `{source, fetched_at_ms}` | Catalog refreshed |
 | `download.updated` | `DownloadJob` | Created or state change |

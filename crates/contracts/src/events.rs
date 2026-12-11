@@ -3,7 +3,8 @@ use ts_rs::TS;
 
 use crate::v1::{
     CatalogUpdated, DependencyMethod, DiskInfo, DownloadJob, DownloadProgress, DownloadRemoved,
-    GpuInfo, LogLine, NodeItemStatus, NodeJobStatus, RuntimeStatus, TokenRequired, TorchProbe,
+    GpuInfo, LogLine, MemoryInfo, NodeItemStatus, NodeJobStatus, RuntimeStatus, TokenRequired,
+    TorchProbe,
 };
 
 /// Event payloads sent over the v1 WebSocket.
@@ -111,6 +112,14 @@ pub struct SystemUpdated {
     pub gpus: Vec<GpuInfo>,
     /// Storage snapshots.
     pub disks: Vec<DiskInfo>,
+    /// Container CPU use in percent of its CPU allotment, if reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cpu_percent: Option<u8>,
+    /// Container RAM use, if reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub memory: Option<MemoryInfo>,
     /// Cached PyTorch probe.
     pub torch: TorchProbe,
 }

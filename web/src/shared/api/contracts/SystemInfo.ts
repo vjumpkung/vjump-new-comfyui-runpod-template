@@ -2,6 +2,7 @@
 import type { DiskInfo } from "./DiskInfo";
 import type { GpuInfo } from "./GpuInfo";
 import type { GpuReason } from "./GpuReason";
+import type { MemoryInfo } from "./MemoryInfo";
 import type { SchemeHint } from "./SchemeHint";
 import type { SystemPlatform } from "./SystemPlatform";
 import type { SystemVersions } from "./SystemVersions";
@@ -43,6 +44,14 @@ torch: TorchProbe,
  * Storage snapshots.
  */
 disks: Array<DiskInfo>, 
+/**
+ * Container CPU use in percent of its CPU allotment, if reported.
+ */
+cpu_percent?: number, 
+/**
+ * Container RAM use, if reported.
+ */
+memory?: MemoryInfo, 
 /**
  * Component versions.
  */

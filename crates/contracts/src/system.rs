@@ -29,6 +29,14 @@ pub struct SystemInfo {
     pub torch: TorchProbe,
     /// Storage snapshots.
     pub disks: Vec<DiskInfo>,
+    /// Container CPU use in percent of its CPU allotment, if reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cpu_percent: Option<u8>,
+    /// Container RAM use, if reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub memory: Option<MemoryInfo>,
     /// Component versions.
     pub versions: SystemVersions,
     /// Expected scheme for the manager origin.
@@ -58,6 +66,10 @@ pub struct GpuInfo {
     pub vram_total: u64,
     /// Used VRAM in bytes.
     pub vram_used: u64,
+    /// GPU utilization in percent, if reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub utilization: Option<u8>,
     /// Driver version.
     pub driver: String,
 }
@@ -112,6 +124,15 @@ pub struct DiskInfo {
     pub mount: String,
     /// Available bytes.
     pub free: u64,
+    /// Total bytes.
+    pub total: u64,
+}
+
+/// RAM use of the container.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, TS)]
+pub struct MemoryInfo {
+    /// Used bytes.
+    pub used: u64,
     /// Total bytes.
     pub total: u64,
 }

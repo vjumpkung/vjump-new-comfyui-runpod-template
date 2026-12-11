@@ -22,6 +22,35 @@ import { Empty } from '@/shared/ui/empty'
 
 import { serviceUrl } from './service-url'
 
+function Meter({
+  label,
+  name = label,
+  text,
+  value,
+  max = 100,
+}: {
+  label: string
+  name?: string
+  text: string
+  value: number
+  max?: number
+}) {
+  return (
+    <div className="min-w-0">
+      <div className="flex flex-wrap justify-between gap-2 text-label">
+        <span>{label}</span>
+        <span className="tabular">{text}</span>
+      </div>
+      <progress
+        className="vram-progress mt-2 block h-2 w-full"
+        max={Math.max(1, max)}
+        value={value}
+        aria-label={name}
+      />
+    </div>
+  )
+}
+
 export function SystemDetails({
   system,
   authEnabled,
@@ -29,7 +58,7 @@ export function SystemDetails({
   system: SystemInfo
   authEnabled?: boolean
 }) {
-  const { gpus, torch } = system
+  const { gpus, torch, cpu_percent: cpu, memory } = system
   const pending = torch.state === 'pending'
   const torchStatus = t(
     torch.state === 'failed' ? 'system.failed' : pending ? 'system.pending' : 'common.unavailable',
@@ -69,6 +98,19 @@ export function SystemDetails({
           </div>
         ))}
       </dl>
+      {(cpu !== undefined || memory !== undefined) && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {cpu !== undefined && <Meter label={t('system.cpu')} text={`${cpu}%`} value={cpu} />}
+          {memory !== undefined && (
+            <Meter
+              label={t('system.ram')}
+              text={`${formatBytes(memory.used)} / ${formatBytes(memory.total)}`}
+              value={memory.used}
+              max={memory.total}
+            />
+          )}
+        </div>
+      )}
       {gpus.length === 0 ? (
         <Empty>{t('system.noGpu')}</Empty>
       ) : (
@@ -79,18 +121,23 @@ export function SystemDetails({
               <div className="mt-1 text-label text-muted-foreground tabular">
                 {t('system.driver')} {gpu.driver}
               </div>
-              <div className="mt-3 flex flex-wrap justify-between gap-2 text-label">
-                <span>{t('system.vram')}</span>
-                <span className="tabular">
-                  {formatBytes(gpu.vram_used)} / {formatBytes(gpu.vram_total)}
-                </span>
+              <div className="mt-3 grid gap-3">
+                {gpu.utilization !== undefined && (
+                  <Meter
+                    label={t('system.gpu')}
+                    name={`${gpu.name} ${t('system.gpu')}`}
+                    text={`${gpu.utilization}%`}
+                    value={gpu.utilization}
+                  />
+                )}
+                <Meter
+                  label={t('system.vram')}
+                  name={`${gpu.name} ${t('system.vram')}`}
+                  text={`${formatBytes(gpu.vram_used)} / ${formatBytes(gpu.vram_total)}`}
+                  value={gpu.vram_used}
+                  max={gpu.vram_total}
+                />
               </div>
-              <progress
-                className="vram-progress mt-2 block h-2 w-full"
-                max={Math.max(1, gpu.vram_total)}
-                value={gpu.vram_used}
-                aria-label={`${gpu.name} ${t('system.vram')}`}
-              />
             </li>
           ))}
         </ul>

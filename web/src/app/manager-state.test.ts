@@ -85,7 +85,12 @@ describe('realtime manager state', () => {
     const torch = { state: 'ok', cuda_available: true } as const
     const url = 'https://test.trycloudflare.com/'
     manager.onFrame({ type: 'runtime.status', seq: 2, data: starting })
-    manager.onFrame({ type: 'system.updated', seq: 3, data: { gpus: [], disks: [], torch } })
+    const memory = { used: 1024, total: 2048 }
+    manager.onFrame({
+      type: 'system.updated',
+      seq: 3,
+      data: { gpus: [], disks: [], cpu_percent: 12, memory, torch },
+    })
     manager.onFrame({ type: 'tunnel.updated', seq: 4, data: { port: 8188, state: 'up', url } })
 
     initialRuntime.resolve(runtime)
@@ -94,7 +99,12 @@ describe('realtime manager state', () => {
     await fetching
 
     expect(client.getQueryData(manager.runtime.queryKey)).toEqual(starting)
-    expect(client.getQueryData(manager.system.queryKey)).toEqual({ ...system, torch })
+    expect(client.getQueryData(manager.system.queryKey)).toEqual({
+      ...system,
+      cpu_percent: 12,
+      memory,
+      torch,
+    })
     expect(client.getQueryData(manager.links.queryKey)).toEqual([
       comfy,
       expect.objectContaining({ url }),

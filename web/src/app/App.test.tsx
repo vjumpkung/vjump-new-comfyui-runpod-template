@@ -6,6 +6,7 @@ import { useLogStore } from '@/features/runtime/log-buffer'
 import { initLocale } from '@/shared/i18n/locale'
 import { DARK_QUERY } from '@/shared/lib/media'
 import { useThemeStore } from '@/shared/lib/theme'
+import type { SystemInfo } from '@/shared/api/contracts/SystemInfo'
 import { installMatchMedia } from '@/shared/testing/match-media'
 
 import { App } from './App'
@@ -16,7 +17,7 @@ vi.mock('@/features/runtime/log-terminal', () => ({ LogTerminal: () => null }))
 
 const root = document.documentElement
 const runtime = { state: 'running', since_ms: 1 }
-const system = {
+const system: SystemInfo = {
   platform: 'vast',
   gpus: [],
   gpu_reason: 'no_gpu',
@@ -182,6 +183,45 @@ describe('manager shell', () => {
     expect(screen.getByRole('link', { name: 'Tunnel · 8888' }).getAttribute('href')).toBe(
       'https://test.trycloudflare.com/',
     )
+  })
+
+  it('shows CPU, RAM, GPU utilization and VRAM meters', async () => {
+    const gpu = {
+      index: 0,
+      name: 'RTX 4090',
+      vram_total: 4096,
+      vram_used: 1024,
+      utilization: 37,
+      driver: '590.0',
+    }
+    mockServer(runtime, {
+      ...system,
+      cpu_percent: 0,
+      memory: { used: 1024, total: 2048 },
+      gpus: [gpu],
+    })
+    renderApp()
+    const meters = [
+      ['CPU', 0, 100, '0%'],
+      ['RAM', 1024, 2048, '1 KiB / 2 KiB'],
+      ['RTX 4090 GPU', 37, 100, '37%'],
+      ['RTX 4090 VRAM', 1024, 4096, '1 KiB / 4 KiB'],
+    ] as const
+    for (const [name, value, max, text] of meters) {
+      const meter = await screen.findByRole<HTMLProgressElement>('progressbar', { name })
+      expect([meter.value, meter.max]).toEqual([value, max])
+      expect(meter.parentElement?.textContent).toContain(text)
+    }
+  })
+
+  it('omits the meters the server does not report', async () => {
+    mockServer(runtime, {
+      ...system,
+      gpus: [{ index: 0, name: 'RTX 4090', vram_total: 4096, vram_used: 1024, driver: '590.0' }],
+    })
+    renderApp()
+    await screen.findByRole('progressbar', { name: 'RTX 4090 VRAM' })
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
   })
 
   it('opens the RunPod proxy from the header only while ComfyUI is ready', async () => {

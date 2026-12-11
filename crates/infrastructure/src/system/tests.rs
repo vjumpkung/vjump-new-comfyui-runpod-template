@@ -81,19 +81,21 @@ fn vast_identity_does_not_imply_a_port_mapping() {
 #[test]
 fn parses_gpu_rows_and_cuda_driver_from_smi_fixtures() {
     let gpus = parse_smi_rows(
-        b"0, NVIDIA RTX 4090, 24564, 2548, 590.44.01\r\n\
-          3, \"NVIDIA GPU, revision 2\", 8192, 0, 590.44.01\n",
+        b"0, NVIDIA RTX 4090, 24564, 2548, 37, 590.44.01\r\n\
+          3, \"NVIDIA GPU, revision 2\", 8192, 0, [N/A], 590.44.01\n",
     )
     .unwrap();
     assert_eq!(gpus.len(), 2);
     assert_eq!(gpus[0].driver, "590.44.01");
     assert_eq!(gpus[0].vram_total, 24564 * 1024 * 1024);
     assert_eq!(gpus[0].vram_used, 2548 * 1024 * 1024);
+    assert_eq!(gpus[0].utilization, Some(37));
     assert_eq!(gpus[1].index, 3);
     assert_eq!(gpus[1].name, "NVIDIA GPU, revision 2");
-    assert!(parse_smi_rows(b"0, NVIDIA GPU, corrupt, 0, 590.44.01").is_none());
+    assert_eq!(gpus[1].utilization, None);
+    assert!(parse_smi_rows(b"0, NVIDIA GPU, corrupt, 0, 0, 590.44.01").is_none());
     let restricted = parse_smi_rows(
-        b"0, NVIDIA RTX PRO 6000 Blackwell Server Edition, [Insufficient Permissions], [Insufficient Permissions], 580.95.05\n",
+        b"0, NVIDIA RTX PRO 6000 Blackwell Server Edition, [Insufficient Permissions], [Insufficient Permissions], [Insufficient Permissions], 580.95.05\n",
     )
     .unwrap();
     assert_eq!(restricted.len(), 1);
@@ -102,6 +104,7 @@ fn parses_gpu_rows_and_cuda_driver_from_smi_fixtures() {
         "NVIDIA RTX PRO 6000 Blackwell Server Edition"
     );
     assert_eq!((restricted[0].vram_total, restricted[0].vram_used), (0, 0));
+    assert_eq!(restricted[0].utilization, None);
     assert_eq!(restricted[0].driver, "580.95.05");
     assert!(parse_smi_rows(b"").unwrap().is_empty());
     assert_eq!(
@@ -119,7 +122,7 @@ fn parses_gpu_rows_and_cuda_driver_from_smi_fixtures() {
 fn parses_nvml_probe_with_mig_instances() {
     let sample = parse_nvml(
         br#"diagnostic on stdout
-{"gpus":[{"name":"NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb","vram_total":51539607552,"vram_used":1048576},{"name":"NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb","vram_total":51539607552,"vram_used":0},{"name":"NVIDIA RTX 4090","vram_total":25757220864,"vram_used":2671771648}],"driver":"580.95.05","cuda_driver":13000}
+{"gpus":[{"name":"NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb","vram_total":51539607552,"vram_used":1048576,"utilization":null},{"name":"NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb","vram_total":51539607552,"vram_used":0,"utilization":null},{"name":"NVIDIA RTX 4090","vram_total":25757220864,"vram_used":2671771648,"utilization":64},{"name":"Older script GPU","vram_total":1,"vram_used":0}],"driver":"580.95.05","cuda_driver":13000}
 "#,
     )
     .unwrap();
@@ -127,7 +130,7 @@ fn parses_nvml_probe_with_mig_instances() {
     assert_eq!(sample.cuda_driver.as_deref(), Some("13.0"));
     assert_eq!(
         sample.gpus.iter().map(|gpu| gpu.index).collect::<Vec<_>>(),
-        [0, 1, 2]
+        [0, 1, 2, 3]
     );
     assert_eq!(
         sample.gpus[0].name,
@@ -136,6 +139,14 @@ fn parses_nvml_probe_with_mig_instances() {
     assert_eq!(sample.gpus[0].vram_total, 51_539_607_552);
     assert_eq!(sample.gpus[0].vram_used, 1_048_576);
     assert_eq!(sample.gpus[2].name, "NVIDIA RTX 4090");
+    assert_eq!(
+        sample
+            .gpus
+            .iter()
+            .map(|gpu| gpu.utilization)
+            .collect::<Vec<_>>(),
+        [None, None, Some(64), None]
+    );
     assert!(sample.gpus.iter().all(|gpu| gpu.driver == "580.95.05"));
 
     let empty = parse_nvml(br#"{"gpus":[],"driver":"580.95.05","cuda_driver":13000}"#).unwrap();
@@ -178,16 +189,19 @@ fn parses_torch_and_commit_fixtures() {
 #[test]
 fn retains_last_good_gpu_and_disk_through_transient_errors() {
     let mut snapshot = System::new(SystemOptions::default()).snapshot();
-    snapshot.update_hardware(None, [None, None]);
+    snapshot.update_hardware(None, [None, None], None, None);
     assert!(snapshot.gpus.is_empty());
     assert_eq!(snapshot.gpu_reason, Some(GpuReason::NoGpu));
+    assert!(snapshot.cpu_percent.is_none());
+    assert!(snapshot.memory.is_none());
 
-    let gpus = parse_smi_rows(b"0, Fixture GPU, 1024, 2, 580.65.06").unwrap();
+    let gpus = parse_smi_rows(b"0, Fixture GPU, 1024, 2, 5, 580.65.06").unwrap();
     let disk = Disk {
         mount: VOLUME.to_owned(),
         free: 1,
         total: 2,
     };
+    let memory = Memory { used: 3, total: 4 };
     snapshot.update_hardware(
         Some(GpuSample {
             gpus: gpus.clone(),
@@ -195,10 +209,14 @@ fn retains_last_good_gpu_and_disk_through_transient_errors() {
             from_nvml: true,
         }),
         [Some(disk.clone()), None],
+        Some(12),
+        Some(memory),
     );
-    snapshot.update_hardware(None, [None, None]);
+    snapshot.update_hardware(None, [None, None], None, None);
     assert_eq!(snapshot.gpus, gpus);
     assert_eq!(snapshot.disks, [disk]);
+    assert_eq!(snapshot.cpu_percent, Some(12));
+    assert_eq!(snapshot.memory, Some(memory));
     assert_eq!(snapshot.cuda_driver.as_deref(), Some("13.0"));
     assert!(snapshot.nvml_gpu_detected);
     assert!(snapshot.gpu_reason.is_none());
@@ -210,10 +228,28 @@ fn retains_last_good_gpu_and_disk_through_transient_errors() {
             from_nvml: true,
         }),
         [None, None],
+        Some(0),
+        None,
     );
     assert_eq!(snapshot.gpu_reason, Some(GpuReason::NoGpu));
     assert!(!snapshot.nvml_gpu_detected);
     assert!(snapshot.cuda_driver.is_none());
+    assert_eq!(snapshot.cpu_percent, Some(0));
+    assert_eq!(snapshot.memory, Some(memory));
+}
+
+#[test]
+fn cpu_and_memory_changes_count_as_telemetry() {
+    let base = System::new(SystemOptions::default()).snapshot();
+    assert!(base.same_telemetry(&base.clone()));
+
+    let mut cpu = base.clone();
+    cpu.cpu_percent = Some(1);
+    assert!(!cpu.same_telemetry(&base));
+
+    let mut memory = base.clone();
+    memory.memory = Some(Memory { used: 1, total: 2 });
+    assert!(!memory.same_telemetry(&base));
 }
 
 #[cfg(target_os = "linux")]

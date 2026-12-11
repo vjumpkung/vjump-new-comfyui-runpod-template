@@ -1,4 +1,6 @@
-//! Cached system probes and service links (FR-BE-SYS-1..6).
+//! Cached system probes and service links (FR-BE-SYS-1..7).
+
+mod resources;
 
 #[cfg(test)]
 mod tests;
@@ -45,6 +47,7 @@ print(json.dumps({
 "#;
 
 // On a MIG-enabled GPU the parent device cannot report memory, so each MIG instance is read.
+// MIG instances report no utilization.
 const NVML_SCRIPT: &str = r#"
 import json
 import pynvml
@@ -56,10 +59,15 @@ def text(value):
 
 def read(handle):
     memory = pynvml.nvmlDeviceGetMemoryInfo(handle)
+    try:
+        utilization = pynvml.nvmlDeviceGetUtilizationRates(handle).gpu
+    except pynvml.NVMLError:
+        utilization = None
     return {
         "name": text(pynvml.nvmlDeviceGetName(handle)),
         "vram_total": memory.total,
         "vram_used": memory.used,
+        "utilization": utilization,
     }
 
 
@@ -158,6 +166,7 @@ pub struct Gpu {
     pub name: String,
     pub vram_total: u64,
     pub vram_used: u64,
+    pub utilization: Option<u8>,
     pub driver: String,
 }
 
@@ -193,6 +202,12 @@ impl Torch {
 pub struct Disk {
     pub mount: String,
     pub free: u64,
+    pub total: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Memory {
+    pub used: u64,
     pub total: u64,
 }
 
@@ -241,6 +256,8 @@ pub struct SystemSnapshot {
     pub cuda_driver: Option<String>,
     pub torch: Torch,
     pub disks: Vec<Disk>,
+    pub cpu_percent: Option<u8>,
+    pub memory: Option<Memory>,
     pub versions: Versions,
     pub secure_hint: SecureHint,
     links: Vec<ServiceLink>,
@@ -321,6 +338,8 @@ impl SystemSnapshot {
             cuda_driver: None,
             torch: Torch::with_state(TorchState::Pending),
             disks: Vec::new(),
+            cpu_percent: None,
+            memory: None,
             versions: Versions {
                 manager: options.manager_version.clone(),
                 commit: options.manager_commit.clone(),
@@ -343,7 +362,13 @@ impl SystemSnapshot {
         self.links.iter().chain(active_tunnels).cloned().collect()
     }
 
-    fn update_hardware(&mut self, gpu: Option<GpuSample>, disks: [Option<Disk>; 2]) {
+    fn update_hardware(
+        &mut self,
+        gpu: Option<GpuSample>,
+        disks: [Option<Disk>; 2],
+        cpu_percent: Option<u8>,
+        memory: Option<Memory>,
+    ) {
         if let Some(gpu) = gpu {
             self.gpus = gpu.gpus;
             self.cuda_driver = gpu.cuda_driver;
@@ -361,10 +386,16 @@ impl SystemSnapshot {
                 None => self.disks.push(disk),
             }
         }
+        self.cpu_percent = cpu_percent.or(self.cpu_percent);
+        self.memory = memory.or(self.memory);
     }
 
     fn same_telemetry(&self, previous: &Self) -> bool {
-        self.gpus == previous.gpus && self.disks == previous.disks && self.torch == previous.torch
+        self.gpus == previous.gpus
+            && self.disks == previous.disks
+            && self.cpu_percent == previous.cpu_percent
+            && self.memory == previous.memory
+            && self.torch == previous.torch
     }
 }
 
@@ -381,8 +412,9 @@ impl System {
         Self::channels(&options).0
     }
 
-    /// Launches startup probes and refreshes hardware while clients are connected.
-    /// Calls on_update when GPU, disk or Torch telemetry changes, at most once per five seconds.
+    /// Launches startup probes and refreshes hardware (GPU, disk, CPU and RAM) while clients are
+    /// connected. Calls on_update when GPU, disk, CPU, RAM or Torch telemetry changes, at most
+    /// once per five seconds.
     pub fn start(
         options: SystemOptions,
         mut shutdown: watch::Receiver<bool>,
@@ -460,16 +492,26 @@ async fn relay_updates(
 
 async fn refresh_hardware(cache: &watch::Sender<SystemSnapshot>, clients: watch::Receiver<usize>) {
     poll_hardware(clients, || async {
-        let disks = tokio::task::spawn_blocking(|| {
-            [probe_disk(Path::new(VOLUME)), probe_disk(Path::new("/"))]
-        })
-        .await
-        .unwrap_or_default();
+        let (local, cpu_percent) = tokio::join!(
+            async {
+                tokio::task::spawn_blocking(|| {
+                    (
+                        [probe_disk(Path::new(VOLUME)), probe_disk(Path::new("/"))],
+                        resources::probe_memory(Path::new("/")),
+                    )
+                })
+                .await
+                .unwrap_or_default()
+            },
+            resources::probe_cpu(Path::new("/")),
+        );
+        let (disks, memory) = local;
+        // The GPU probe runs after the CPU window so the Python NVML process is not counted in it.
         let gpu = match probe_nvml().await {
             Some(gpu) => Some(gpu),
             None => probe_smi().await,
         };
-        cache.send_modify(|snapshot| snapshot.update_hardware(gpu, disks));
+        cache.send_modify(|snapshot| snapshot.update_hardware(gpu, disks, cpu_percent, memory));
     })
     .await;
 }
@@ -592,6 +634,7 @@ struct NvmlGpu {
     name: String,
     vram_total: u64,
     vram_used: u64,
+    utilization: Option<u8>,
 }
 
 fn parse_nvml(stdout: &[u8]) -> Option<GpuSample> {
@@ -613,6 +656,7 @@ fn parse_nvml(stdout: &[u8]) -> Option<GpuSample> {
             name: gpu.name,
             vram_total: gpu.vram_total,
             vram_used: gpu.vram_used,
+            utilization: gpu.utilization,
             driver: result.driver.clone(),
         })
         .collect();
@@ -635,7 +679,7 @@ async fn probe_nvml() -> Option<GpuSample> {
 async fn probe_smi() -> Option<GpuSample> {
     let mut command = Command::new("nvidia-smi");
     command.args([
-        "--query-gpu=index,name,memory.total,memory.used,driver_version",
+        "--query-gpu=index,name,memory.total,memory.used,utilization.gpu,driver_version",
         "--format=csv,noheader,nounits",
     ]);
     let output = command_output(command, QUICK_PROBE_TIMEOUT).await?;
@@ -673,8 +717,10 @@ fn parse_smi_rows(stdout: &[u8]) -> Option<Vec<Gpu>> {
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .map(|line| {
-            let mut fields = line.rsplitn(4, ',').map(str::trim);
+            let mut fields = line.rsplitn(5, ',').map(str::trim);
             let driver = fields.next()?.to_owned();
+            // nvidia-smi prints `[N/A]` where the driver does not report utilization.
+            let utilization = fields.next()?.parse().ok();
             let vram_used = mib_as_bytes(fields.next()?)?;
             let vram_total = mib_as_bytes(fields.next()?)?;
             let (index, name) = fields.next()?.split_once(',')?;
@@ -683,6 +729,7 @@ fn parse_smi_rows(stdout: &[u8]) -> Option<Vec<Gpu>> {
                 name: name.trim().trim_matches('"').replace("\"\"", "\""),
                 vram_total,
                 vram_used,
+                utilization,
                 driver,
             })
         })

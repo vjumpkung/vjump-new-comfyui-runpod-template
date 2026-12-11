@@ -10,6 +10,7 @@
           "name": "Fixture GPU",
           "vram_total": 8589934592,
           "vram_used": 1024,
+          "utilization": 37,
           "driver": "590.0"
         }
       ],
@@ -28,6 +29,11 @@
           "total": 2048
         }
       ],
+      "cpu_percent": 12,
+      "memory": {
+        "used": 4294967296,
+        "total": 8589934592
+      },
       "versions": {
         "manager": "0.1.0",
         "commit": "fixture",

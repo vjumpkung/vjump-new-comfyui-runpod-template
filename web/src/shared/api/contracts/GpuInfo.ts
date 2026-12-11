@@ -21,6 +21,10 @@ vram_total: number,
  */
 vram_used: number, 
 /**
+ * GPU utilization in percent, if reported.
+ */
+utilization?: number, 
+/**
  * Driver version.
  */
 driver: string, };

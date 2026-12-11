@@ -86,6 +86,7 @@ mod tests {
             name: "Fixture GPU".to_owned(),
             vram_total: 1024,
             vram_used: 0,
+            utilization: None,
             driver: "fixture".to_owned(),
         });
         let smi_only = present(snapshot.clone(), RuntimeState::Starting, "fixture");

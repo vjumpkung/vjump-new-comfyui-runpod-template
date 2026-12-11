@@ -2,11 +2,11 @@
 
 use axum::{Json, Router, extract::State, routing::get};
 use contracts::v1::{
-    DiskInfo, GpuInfo, GpuReason, LinkKind, SchemeHint, ServiceLink, ServiceName, SystemInfo,
-    SystemPlatform, SystemUpdated, SystemVersions, TorchProbe, TorchState,
+    DiskInfo, GpuInfo, GpuReason, LinkKind, MemoryInfo, SchemeHint, ServiceLink, ServiceName,
+    SystemInfo, SystemPlatform, SystemUpdated, SystemVersions, TorchProbe, TorchState,
 };
 use infrastructure::system::{
-    self, Disk, Gpu, Platform, SecureHint, Service, System, SystemSnapshot, Torch, Versions,
+    self, Disk, Gpu, Memory, Platform, SecureHint, Service, System, SystemSnapshot, Torch, Versions,
 };
 use infrastructure::tunnels::Tunnels;
 
@@ -47,6 +47,8 @@ pub(crate) fn present_update(snapshot: SystemSnapshot) -> SystemUpdated {
     SystemUpdated {
         gpus: snapshot.gpus.into_iter().map(gpu).collect(),
         disks: snapshot.disks.into_iter().map(disk).collect(),
+        cpu_percent: snapshot.cpu_percent,
+        memory: snapshot.memory.map(memory),
         torch: torch(snapshot.torch),
     }
 }
@@ -67,6 +69,8 @@ pub(crate) fn present(snapshot: SystemSnapshot) -> SystemInfo {
         cuda_driver: snapshot.cuda_driver,
         torch: torch(snapshot.torch),
         disks: snapshot.disks.into_iter().map(disk).collect(),
+        cpu_percent: snapshot.cpu_percent,
+        memory: snapshot.memory.map(memory),
         versions: versions(snapshot.versions),
         secure_hint: match snapshot.secure_hint {
             SecureHint::Https => SchemeHint::Https,
@@ -81,6 +85,7 @@ fn gpu(value: Gpu) -> GpuInfo {
         name: value.name,
         vram_total: value.vram_total,
         vram_used: value.vram_used,
+        utilization: value.utilization,
         driver: value.driver,
     }
 }
@@ -89,6 +94,13 @@ fn disk(value: Disk) -> DiskInfo {
     DiskInfo {
         mount: value.mount,
         free: value.free,
+        total: value.total,
+    }
+}
+
+fn memory(value: Memory) -> MemoryInfo {
+    MemoryInfo {
+        used: value.used,
         total: value.total,
     }
 }
